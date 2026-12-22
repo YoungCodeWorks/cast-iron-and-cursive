@@ -78,7 +78,7 @@ test('only a healthy API unlocks the frontend and both domains are checked', asy
   const { events, deploy } = rehearsal()
   await deploy
   assert.deepEqual(events, ['api', 'frontend', 'castironandcursive.com/', 'castironandcursive.com/api/me',
-    'internal.castironandcursive.com/', 'internal.castironandcursive.com/api/me'])
+    'app.castironandcursive.com/', 'app.castironandcursive.com/api/me'])
 })
 
 test('an unsuccessful API deployment or queued build stops before frontend', async () => {

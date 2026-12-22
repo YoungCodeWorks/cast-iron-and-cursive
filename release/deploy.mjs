@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const publicSite = 'https://castironandcursive.com'
-const cookbook = 'https://internal.castironandcursive.com'
+const cookbook = 'https://app.castironandcursive.com'
 
 async function checkRailway(env, get) {
   const response = await get('https://backboard.railway.com/graphql/v2', {
