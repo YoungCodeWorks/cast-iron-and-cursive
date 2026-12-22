@@ -24,4 +24,4 @@ For changes that could alter recipe content, use [verify-recipe-fidelity](.agent
 
 ## Pull requests
 
-Use [pull-request](.agents/skills/pull-request/SKILL.md) for every new or updated PR, including drafts. Lead with a generated change diagram, add a separate architecture diagram when the architecture changes, and include the checks performed, their results and screenshots of the changed behavior.
+Use [pull-request](.agents/skills/pull-request/SKILL.md) for every new or updated PR, including drafts. Lead with an embedded PNG change diagram. When the architecture changes, follow it with a separate PNG architecture diagram. Include the checks performed, their results and screenshots of the changed behavior. Keep both diagrams legible at GitHub's reading width. Do not use Mermaid.
