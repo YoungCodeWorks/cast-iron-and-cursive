@@ -2,7 +2,7 @@
 
 Start with [Launch and Doctor](../SKILL.md).
 
-- [Landing page](cover.md) covers the skillet logo, cobbler illustration, sample recipe, FAQ, signed-in return and independently published frontend and API.
+- [Landing page](cover.md) covers the public beta notice, cookbook hostname, skillet logo, cobbler illustration, sample recipe, FAQ, signed-in return and independently published frontend and API.
 - [Local preview](preview.md) covers sample sign-in, featured recipes, search, section filters, empty results, account switching and isolation from the regular cookbook.
 - [Family workflow](family.md) covers the API contract, the EF Core bundle, preview connection overrides and rollback, Google sign-in through the frontend proxy, invitations, mobile drafts, long recipe titles, editorial review and the version other relatives see.
 - [Recipe photos](photos.md) covers camera and gallery input, retry, card order, captions, private originals, previews and approval.

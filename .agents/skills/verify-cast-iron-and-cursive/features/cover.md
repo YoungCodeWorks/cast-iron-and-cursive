@@ -8,9 +8,13 @@
 
 ## How to get to it (user POV)
 
+With `CookbookHost` configured, open the public root to read the invitation-only beta notice. Follow your original invitation on the cookbook host to join. The public notice has no sign-in or registration controls.
+
 Open the web root. Choose **View sample recipe** to read Skillet Cornbread. Close with the close button or Escape. Choose **How it works** to see the contribution and review steps or **FAQ** to read about joining and privacy. These actions should leave any invitation link intact. In a signed-in session choose the masthead logo and **Open cookbook** to return without signing out.
 
 ## Driving it with Playwright
+
+The published tests check the public notice at phone, desktop and 320 px widths. Inspect `beta-*.png` in the public beta result folders. Check that only the configured cookbook hostname serves the app and session proxy, and that the public notice loads without scripts or API calls. Playwright stops its temporary hosts after each test.
 
 Run `npm --prefix tests/browser test` at the root. In each device profile check the main landmark, the level-one Cast Iron & Cursive heading, the “Recipes worth passing down.” headline and the handwritten cobbler caption. Both navigations must return 200 without page errors or horizontal overflow.
 

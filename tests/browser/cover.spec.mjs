@@ -10,13 +10,14 @@ const frontend = resolve(import.meta.dirname, '../../artifacts/frontend')
 const api = resolve(import.meta.dirname, '../../artifacts/api')
 const servers = []
 
-async function start(cwd, assembly, apiOrigin = '') {
+async function start(cwd, assembly, apiOrigin = '', cookbookHost = '') {
   const server = spawn('dotnet', [
     assembly,
     '--urls=http://127.0.0.1:0',
     '--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information',
     '--ConnectionStrings:cookbook=',
     '--ApiOrigin=' + apiOrigin,
+    '--CookbookHost=' + cookbookHost,
   ], { cwd, stdio: ['ignore', 'pipe', 'inherit'] })
   servers.push(server)
 
@@ -41,6 +42,27 @@ test.afterEach(async () => {
   }
 })
 
+test('only the cookbook host serves the app and forwards requests', async ({ request }) => {
+  const backend = await start(api, 'CastIronAndCursive.Web.dll')
+  const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', backend.origin, 'internal.example.com')
+  const get = (host, path) => request.get(origin + path, { headers: { Host: host }, maxRedirects: 0 })
+  for (const host of ['example.com', 'other.example.com']) {
+    for (const path of ['/', '/index.html']) {
+      expect(await (await get(host, path)).text()).toBe(await readFile(resolve(frontend, 'wwwroot/beta.html'), 'utf8'))
+    }
+    for (const path of ['/client-config', '/api/me', '/auth/google', '/signin-google']) {
+      expect((await get(host, path)).status()).toBe(404)
+    }
+    expect(await (await get(host, '/health')).text()).toBe('Healthy')
+  }
+  const host = 'Internal.Example.com:443'
+  const cover = await get(host, '/')
+  expect(cover.headers()['x-robots-tag']).toContain('noindex')
+  expect(await cover.text()).toBe(await readFile(resolve(frontend, 'wwwroot/index.html'), 'utf8'))
+  expect(await (await get(host, '/client-config')).json()).toEqual({ hasApi: true })
+  expect((await get(host, '/api/me')).status()).toBe(200)
+})
+
 test('the frontend proxies session requests to an independently published API', async ({ page, request }) => {
   const backend = await start(api, 'CastIronAndCursive.Web.dll')
   expect((await request.get(`${backend.origin}/`)).status()).toBe(404)
@@ -57,6 +79,26 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
   test.describe(layout, () => {
     const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices[device]
     test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor })
+
+    test('public beta notice works without a session or scripts', async ({ page }, info) => {
+      const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', '', 'internal.example.com')
+      const requests = []
+      page.on('request', request => requests.push(request.resourceType()))
+      await page.goto(origin)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cast Iron & Cursive')
+      await expect(page.getByText(/under development/i)).toBeVisible()
+      await expect(page.getByText(/internal beta/i)).toBeVisible()
+      await expect(page.getByText(/invitation only/i)).toBeVisible()
+      await expect(page.locator('button, a, form, script')).toHaveCount(0)
+      await page.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+      await page.evaluate(() => document.fonts.ready)
+      expect(requests.filter(type => ['script', 'xhr', 'fetch'].includes(type))).toEqual([])
+      for (const width of [viewport.width, 320]) {
+        await page.setViewportSize({ width, height: viewport.height })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        await page.screenshot({ path: info.outputPath(`beta-${width}.png`), fullPage: true, scale: 'css' })
+      }
+    })
 
     test('the published cookbook cover survives reload', async ({ page, request }, info) => {
       const { origin, pid } = await start(frontend, 'CastIronAndCursive.Frontend.dll')

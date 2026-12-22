@@ -26,3 +26,20 @@ Photos__Region=${{Bucket.REGION}}
 The default URL style is virtual-hosted. Set `Photos__ForcePathStyle=true` only if the bucket’s Credentials tab specifies path style. Aspire sets this for local SeaweedFS. The API needs GetObject, PutObject and DeleteObject in the private bucket. Without storage configuration, uploads and authorized photo reads return 503. Typed entry still works.
 
 Back up the bucket together with PostgreSQL. Each family, recipe and photo UUID (lowercase, without hyphens) identifies a prefix containing `original` and `preview`. Preserve keys on restore. Compare against **all** revision rows before reclaiming any unreferenced objects left by an interrupted write. Rolling back the photo migration drops photo references, so restore the matching database backup to recover them.
+
+## Launch the invite-only beta
+
+Use one frontend for both HTTPS names. Keep the API and database on private networking. Set the following **before attaching either domain**.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| Frontend | `CookbookHost` | `internal.castironandcursive.com` |
+| API | `Authentication__Google__PublicOrigin` | `https://internal.castironandcursive.com` |
+| Google web OAuth client | Authorized redirect URI | `https://internal.castironandcursive.com/signin-google` |
+
+In the frontend’s **Settings → Networking → Public Networking**, add `castironandcursive.com` and `internal.castironandcursive.com` to the same HTTP port. With [Railway-managed DNS](https://docs.railway.com/networking/domains/railway-domains), select the purchased domain and its subdomain. Wait for both certificates. These use both [Hobby custom domain slots](https://docs.railway.com/networking/domains/working-with-domains) for this service.
+
+- Open `https://castironandcursive.com` and confirm the invitation-only notice. The public root and `/index.html` serve static HTML. Check that `/api/me`, `/auth/google` and `/signin-google` return 404. A generated Railway host also gets the notice.
+- Open `https://internal.castironandcursive.com` and verify [family access](access.md) with synthetic accounts. Create invitations here so the links use the internal origin. Verify that Google returns to this host and an uninvited account cannot read family data. Keep cookies host-only and exclude private responses from shared caches.
+
+The internal hostname is internet accessible. Family membership and permissions still govern access. Leaving `CookbookHost` unset serves the normal cookbook cover on every host, as in local Aspire.

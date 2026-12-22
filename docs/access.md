@@ -10,7 +10,7 @@ The preview requires the separate local database connection supplied by Aspire. 
 
 Use an empty PostgreSQL database and configure the **api** and **migrations** resources before starting it. For a local Aspire launch, open the web address in the dashboard and copy its origin, including the port. In Google's web OAuth client settings register that exact origin followed by `/signin-google` as a redirect URI. If the Aspire port changes, update the registration. Local development can use HTTP on localhost. In production, terminate HTTPS at a trusted boundary. Set `Authentication__Google__PublicOrigin` on the API to the public HTTPS frontend origin. Register that origin plus `/signin-google` with Google. This keeps the callback on the browser origin even when the frontend forwards to the API over private HTTP.
 
-Set these values privately on the API. The frontend only needs `ApiOrigin`. Keep them out of source control and screenshots.
+Set these values privately on the API. The frontend uses `ApiOrigin` and, for the [two-domain beta](deployment.md#launch-the-invite-only-beta), `CookbookHost`. Keep credentials out of source control and screenshots.
 
 For Aspire development use the API project's .NET user secrets, shared by the migration job and API. Run `dotnet user-secrets set "Family:Name" "The Orchard Table" --project src/CastIronAndCursive.Web` from the repository root as an example. Set the other keys the same way, replacing double underscores with colons, or use a secrets editor to avoid putting credentials in shell history. Restart Aspire after changes so both resources select the same database.
 
