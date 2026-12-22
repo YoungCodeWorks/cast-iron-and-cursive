@@ -29,7 +29,7 @@ For automated checks the commands in Drive own launch and teardown. To inspect t
 
 ## Doctor
 
-Check `docker info --format '{{.OSType}}'` for `linux`. For a manual run, `aspire describe` must show the intended AppHost with a successfully completed `migrations` job and healthy `postgres`, `cookbook`, `api` and `web`. If ownership is ambiguous, stop here and isolate the checkout. Check `/openapi/v1.json` on the API and expect a 404 at the API root. Open the listed web URL, check `/health` for HTTP 200 and `Healthy`, and confirm a visible Cast Iron & Cursive heading at `/`. A successful probe alone can hide missing client files.
+Check `docker info --format '{{.OSType}}'` for `linux`. For a manual run, `aspire describe` must show the intended AppHost with a successfully completed `migrations` job and healthy `postgres`, `cookbook`, `photos`, `api` and `web`. If ownership is ambiguous, stop here and isolate the checkout. Check `/openapi/v1.json` on the API and expect a 404 at the API root. Open the listed web URL, check `/health` for HTTP 200 and `Healthy`, and confirm a visible Cast Iron & Cursive heading at `/`. A successful probe alone can hide missing client files.
 
 For an automated run, the Playwright setup reads the listening URL from its own child process. Each cover test checks frontend readiness and compares the HTML actually served with the just-published index before checking the React view. If startup fails inspect build output, Docker availability and the AppHost log for the first failed resource.
 
@@ -43,6 +43,8 @@ npm --prefix tests/browser test
 Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) and [local preview](features/preview.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the cover](features/cover.md) on the standalone frontend and verifies proxying to a separately published API. Run `dotnet test CastIronAndCursive.slnx` alone for a fast API check with mobile browsers skipped.
 
 ## Evidence
+
+For [recipe photos](features/photos.md), inspect the retry, entry and both review images in each family run. Confirm the test stack’s SeaweedFS container exits alongside PostgreSQL.
 
 Inspect `artifacts/browser/cover-*/`, `artifacts/preview/preview-*/` and `artifacts/family/family-*/` after the run. Compare the cover PNGs and accessibility snapshots against each device's navigation record. Check the family's saved changes from the reader session and compare the fractions in the two published revisions. Retain the test summaries, actual result and any uncovered paths. Copy evidence you want to keep before another run. Omit tokens, invitation links and cookies from shared evidence.
 

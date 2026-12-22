@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, useRequest, type Collection, type Member, type Recipe, type RecipeChange } from './api'
 import { Illustration, peachCobbler } from './Artwork'
+import { Gallery, PhotoEditor, type UploadState } from './Photos'
 
 type Page = keyof Collection | 'add'
 type Navigation = (next: Page, message?: string) => void
@@ -8,10 +9,18 @@ type BookProps = {
   page: Page
   member: Member
   navigate: Navigation
-  onDirty: () => void
+  onDirty: (dirty: boolean) => void
 }
 const statuses = {
   draft: 'Draft', pending: 'Pending', approved: 'Approved', returned: 'Returned', archived: 'Archived',
+}
+
+function Dish({ recipe }: { recipe: Recipe }) {
+  const [failed, setFailed] = useState(false)
+  const dish = recipe.photos?.find(photo => photo.kind === 'dish')
+  return dish && !failed
+    ? <img className="dish" src={api.photo(recipe.id, dish)} alt={dish.caption} onError={() => setFailed(true)} />
+    : <Illustration title={recipe.title} />
 }
 
 function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
@@ -25,7 +34,7 @@ function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
           {recipe.author && <p className="byline">Recipe by {recipe.author}</p>}
           <p className="credit">Submitted by {recipe.submitter}</p>
         </div>
-        <Illustration title={recipe.title} />
+        <Dish recipe={recipe} />
       </div>
       {recipe.reason && <p className="slip">{recipe.reason}</p>}
       {(recipe.yield || recipe.timing || recipe.temperature) && <dl>
@@ -38,6 +47,7 @@ function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
         <section><h3>Directions</h3><p>{recipe.directions}</p></section>
       </div>
       {recipe.story && <section className="slip"><h3>Family story</h3><p>{recipe.story}</p></section>}
+      {!!recipe.photos?.length && <Gallery id={recipe.id} photos={recipe.photos} />}
     </article>
   )
 }
@@ -53,6 +63,12 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
   reviewing?: boolean
 } & Omit<BookProps, 'page'>) {
   const [id] = useState(() => recipe?.id ?? crypto.randomUUID())
+  const [version, setVersion] = useState(Number(recipe?.version ?? 0))
+  const [photos, setPhotos] = useState(recipe?.photos ?? [])
+  const needsText = reviewing || !photos.some(photo => photo.kind === 'card')
+  const [uploadState, setUploadState] = useState<UploadState>('idle')
+  const [changed, setChanged] = useState(false)
+  useEffect(() => onDirty(changed || uploadState !== 'idle'), [changed, uploadState, onDirty])
   const { run, busy, error } = useRequest()
   const [reason, setReason] = useState('')
   const destination = reviewing ? 'pending' : 'mine'
@@ -62,58 +78,71 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
       ? { reason }
       : Object.fromEntries(new FormData(form))
     await api.change(id, {
-      ...fields, version: recipe?.version ?? 0, action,
+      ...fields, version, action, photos,
     })
     navigate(destination, results[action])
   }
 
   return (
-    <form className="sheet" onChange={onDirty} onSubmit={event => {
+    <form className="sheet" onChange={() => setChanged(true)} onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget
       const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') as Decision | null
-      if (action) run(() => write(form, action))
+      if (action && uploadState === 'idle') run(() => write(form, action))
     }}>
       <h2>{reviewing ? 'Review recipe' : recipe ? 'Edit recipe' : 'Add recipe'}</h2>
       <p className="credit">Submitted by {recipe?.submitter ?? member.name}</p>
-      {!reviewing && <p className="hint">Fill in the title, ingredients and directions to submit, or save a draft at any time.</p>}
+      {!reviewing && <p className="hint">Add a title and a recipe card, or type the ingredients and directions. You can save a draft at any time.</p>}
+      {reviewing && (!recipe?.ingredients.trim() || !recipe.directions.trim()) &&
+        <p className="slip">Check the card and fill in the missing recipe text before approval. Return it for clarification if anything is unclear.</p>}
       {recipe?.reason && <div className="slip"><strong>Organizer’s note</strong><p>{recipe.reason}</p></div>}
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || uploadState === 'uploading'} className={reviewing && photos.length ? 'comparison' : ''}>
         {reviewing && <button type="submit" disabled hidden />}
-        <div className="pair">
-          <label>Title<textarea name="title" required rows={1} maxLength={200} defaultValue={recipe?.title} /></label>
-          <label>Recipe by<input name="author" maxLength={200} defaultValue={recipe?.author ?? member.name} /></label>
-        </div>
-        <div className="pair">
-          <label>Ingredients<textarea name="ingredients" rows={6} required maxLength={20000}
-            placeholder="One ingredient per line" defaultValue={recipe?.ingredients} /></label>
-          <label>Directions<textarea name="directions" rows={6} required maxLength={20000}
-            placeholder="One step per line" defaultValue={recipe?.directions} /></label>
-        </div>
-        <div className="facts">
-          <label>Section<input name="section" maxLength={200} defaultValue={recipe?.section} placeholder="e.g. Desserts" /></label>
-          <label>Yield<input name="yield" maxLength={200} defaultValue={recipe?.yield} placeholder="e.g. 8 slices" /></label>
-          <label>Temperature<input name="temperature" maxLength={200} defaultValue={recipe?.temperature} /></label>
-          <label>Timing<input name="timing" maxLength={200} defaultValue={recipe?.timing} /></label>
-        </div>
-        <label>Family story<textarea name="story" maxLength={20000} rows={3} defaultValue={recipe?.story} /></label>
-        {reviewing && (
-          <div className="slip">
-            <label>Reason<textarea rows={2} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
-            <p>Give a reason when returning a recipe. Only approval saves your edits.</p>
+        {reviewing ? photos.length > 0 && <Gallery id={id} photos={photos} /> :
+          <PhotoEditor id={id} version={version} photos={photos} onDirty={setChanged} setUploadState={setUploadState}
+            update={(next, revision) => {
+              setPhotos(next)
+              setVersion(revision)
+            }} />}
+        <div>
+          <div className="pair">
+            <label>Title<textarea name="title" required rows={1} maxLength={200} defaultValue={recipe?.title} /></label>
+            <label>Recipe by<input name="author" maxLength={200} defaultValue={recipe?.author ?? member.name} /></label>
           </div>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="actions">
-          {reviewing ? <>
-            <button className="primary" value="approve">Approve</button>
-            <button value="return" formNoValidate disabled={!reason.trim()}>Return</button>
-            <button value="archive" formNoValidate>Archive</button>
-          </> : <>
-            <button value="save" formNoValidate>Save draft</button>
-            <button className="primary" value="submit">Submit for review</button>
-            <button type="button" className="plain" onClick={() => navigate('mine')}>Cancel</button>
-          </>}
+          <div className="pair">
+            <label>Ingredients<textarea name="ingredients" rows={6} required={needsText} maxLength={20000}
+              placeholder="One ingredient per line" defaultValue={recipe?.ingredients} /></label>
+            <label>Directions<textarea name="directions" rows={6} required={needsText} maxLength={20000}
+              placeholder="One step per line" defaultValue={recipe?.directions} /></label>
+          </div>
+          <div className="facts">
+            <label>Section<input name="section" maxLength={200} defaultValue={recipe?.section} placeholder="e.g. Desserts" /></label>
+            <label>Yield<input name="yield" maxLength={200} defaultValue={recipe?.yield} placeholder="e.g. 8 slices" /></label>
+            <label>Temperature<input name="temperature" maxLength={200} defaultValue={recipe?.temperature} /></label>
+            <label>Timing<input name="timing" maxLength={200} defaultValue={recipe?.timing} /></label>
+          </div>
+          <label>Family story<textarea name="story" maxLength={20000} rows={3} defaultValue={recipe?.story} /></label>
+          {reviewing && (
+            <div className="slip">
+              <label>Reason<textarea rows={2} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+              <p>Give a reason when returning a recipe. Only approval saves your edits.</p>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {uploadState === 'interrupted' && <p className="hint">
+            <a href="#photo-recovery">Retry or skip the interrupted photo</a> before saving or submitting.
+          </p>}
+          <div className="actions">
+            {reviewing ? <>
+              <button className="primary" value="approve">Approve</button>
+              <button value="return" formNoValidate disabled={!reason.trim()}>Return</button>
+              <button value="archive" formNoValidate>Archive</button>
+            </> : <>
+              <button value="save" formNoValidate disabled={uploadState !== 'idle'}>Save draft</button>
+              <button className="primary" value="submit" disabled={uploadState !== 'idle'}>Submit for review</button>
+              <button type="button" className="plain" onClick={() => navigate('mine')}>Cancel</button>
+            </>}
+          </div>
         </div>
       </fieldset>
     </form>
@@ -159,7 +188,7 @@ function RecipeIndex({ rows, mine, open, selected }: {
       <div className="cards">
         {visible.map(recipe => (
           <button key={recipe.id} aria-label={recipe.title || 'Untitled recipe'} onClick={() => open(recipe)}>
-            <Illustration title={recipe.title} />
+            <Dish recipe={recipe} />
             <span className="section">{recipe.section || 'Unfiled'}</span>
             <strong>{recipe.title || 'Untitled recipe'}</strong>
             <span className="byline">By {recipe.author || recipe.submitter}</span>

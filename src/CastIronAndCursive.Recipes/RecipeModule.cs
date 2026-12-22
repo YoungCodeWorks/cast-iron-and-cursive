@@ -5,12 +5,18 @@ namespace CastIronAndCursive.Recipes;
 
 public static class RecipeModule
 {
+    public static void AddRecipePhotos(this IServiceCollection services) =>
+        services.AddSingleton<PhotoBucket>();
+
     public static void MapRecipes(this WebApplication app)
     {
         var recipes = app.MapGroup("/api/recipes").WithTags("Recipes");
         ListRecipes.Map(recipes);
         ReadRecipe.Map(recipes);
         ChangeRecipe.Map(recipes);
+        UploadPhoto.Map(recipes);
+        SkipPhoto.Map(recipes);
+        ReadPhoto.Map(recipes);
     }
 
     public static void AddPreviewRecipes(DbContext db, Guid book, Guid sam, Guid lou)
@@ -65,7 +71,11 @@ public static class RecipeModule
 internal sealed record Recipe(Guid Id, int Version, string Submitter,
     [property: AllowedValues("draft", "pending", "approved", "returned", "archived")] string Status, string? Reason,
     string Title, string Author, string Section, string Ingredients, string Directions,
-    string Yield, string Temperature, string Timing, string Story);
+    string Yield, string Temperature, string Timing, string Story, RecipePhoto[] Photos);
+
+internal sealed record RecipePhoto(Guid Id,
+    [property: AllowedValues("card", "dish", "family")] string Kind,
+    [property: MaxLength(300)] string Caption);
 
 internal sealed record RecipeError(string Error)
 {

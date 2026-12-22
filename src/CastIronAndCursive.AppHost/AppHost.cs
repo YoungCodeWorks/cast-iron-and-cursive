@@ -17,6 +17,23 @@ var api = builder.AddDotnetProject("api", backend)
 
 if (builder.ExecutionContext.IsRunMode)
 {
+    var access = builder.AddParameter("photo-access", () => Guid.NewGuid().ToString("N"), secret: true);
+    var secret = builder.AddParameter("photo-secret", () => Guid.NewGuid().ToString("N"), secret: true);
+    const string bucket = "recipe-photos";
+    var storage = builder.AddContainer("photos", "chrislusf/seaweedfs", "4.17")
+        .WithArgs("mini", "-dir=/data", "-admin.ui=false")
+        .WithEnvironment("AWS_ACCESS_KEY_ID", access)
+        .WithEnvironment("AWS_SECRET_ACCESS_KEY", secret)
+        .WithEnvironment("S3_BUCKET", bucket)
+        .WithHttpEndpoint(targetPort: 8333)
+        .WithHttpHealthCheck("/", statusCode: 403);
+    api.WithEnvironment("Photos__Endpoint", storage.GetEndpoint("http"))
+        .WithEnvironment("Photos__ForcePathStyle", "true")
+        .WithEnvironment("Photos__AccessKey", access)
+        .WithEnvironment("Photos__SecretKey", secret)
+        .WithEnvironment("Photos__Bucket", bucket)
+        .WaitFor(storage);
+
     var preview = postgres.AddDatabase("preview", "cookbook_preview");
     foreach (var project in new[] { migrations, api })
         project.WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)

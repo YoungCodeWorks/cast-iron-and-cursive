@@ -6,6 +6,7 @@ export type Member = Schemas['Member']
 export type Session = Schemas['SessionResponse']
 export type Invitation = Schemas['Invitation']
 export type Recipe = Schemas['Recipe']
+export type Photo = Schemas['RecipePhoto']
 export type RecipeChange = Schemas['RecipeChange']
 export type Collection = Schemas['RecipeCollection']
 
@@ -21,15 +22,23 @@ export const api = {
   revoke: (id: string) => request('/api/members/' + id + '/invite', 'DELETE'),
   recipes: () => request<Collection>('/api/recipes'),
   change: (id: string, body: RecipeChange) => request<Recipe>('/api/recipes/' + id, 'PUT', body),
+  upload: (id: string, version: number, uploadId: string, kind: Photo['kind'], file: File, signal: AbortSignal) =>
+    request<Recipe>(`/api/recipes/${id}/uploads/${uploadId}?version=${version}&kind=${kind}`, 'PUT', file, signal),
+  skip: (id: string, version: number, uploadId: string, signal: AbortSignal) =>
+    request<Recipe>(`/api/recipes/${id}/uploads/${uploadId}?version=${version}`, 'DELETE', undefined, signal),
+  photo: (id: string, photo: Photo) => `/api/recipes/${id}/photos/${photo.id}`,
 }
 
-function request<T = void>(url: string, method?: string, body?: object): Promise<T>
-async function request(url: string, method = 'GET', body?: object): Promise<unknown> {
+function request<T = void>(url: string, method?: string, body?: object, signal?: AbortSignal): Promise<T>
+async function request(url: string, method = 'GET', body?: object, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     method,
+    signal,
     cache: 'no-store',
-    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Cast-Iron-Cursive': '1' },
-    body: JSON.stringify(body),
+    headers: method === 'GET' ? {} : {
+      'Content-Type': body instanceof File ? body.type : 'application/json', 'X-Cast-Iron-Cursive': '1',
+    },
+    body: body instanceof File ? body : JSON.stringify(body),
   })
   if (!response.ok) {
     if (response.status === 401 && url !== '/api/me') location.reload()

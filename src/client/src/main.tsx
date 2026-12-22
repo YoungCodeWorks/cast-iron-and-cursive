@@ -155,7 +155,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {page === 'members' ? <section className="sheet"><Members preview={session.preview} /></section> :
-          <RecipeBook page={page} member={member} navigate={navigate} onPending={setPending} onDirty={() => setDirty(true)} />}
+          <RecipeBook page={page} member={member} navigate={navigate} onPending={setPending} onDirty={setDirty} />}
       </main>
     </div>
   )

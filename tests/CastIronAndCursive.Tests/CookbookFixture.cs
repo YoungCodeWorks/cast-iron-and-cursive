@@ -19,6 +19,7 @@ public sealed class CookbookFixture : IAsyncLifetime
     private string cookbook = null!;
     public Uri Web { get; private set; } = null!;
     public Uri Api { get; private set; } = null!;
+    public Uri Photos { get; private set; } = null!;
     public string EmptyDatabase { get; private set; } = null!;
     public string ScriptDatabase { get; private set; } = null!;
     public string Provider => google!.Urls.Single();
@@ -46,6 +47,7 @@ public sealed class CookbookFixture : IAsyncLifetime
         cookbook = (await app.GetConnectionStringAsync("cookbook", token))!;
         await app.ResourceNotifications.WaitForResourceHealthyAsync("api", token);
         Api = app.GetEndpoint("api", "http");
+        Photos = app.GetEndpoint("photos", "http");
         EmptyDatabase = (await app.GetConnectionStringAsync("preview", token))!;
         await app.ResourceNotifications.WaitForResourceHealthyAsync("scripts", token);
         ScriptDatabase = (await app.GetConnectionStringAsync("scripts", token))!;
