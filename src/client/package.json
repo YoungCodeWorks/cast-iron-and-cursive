@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test ../../tests/frontend/*.test.mjs",
     "contract": "npx --yes openapi-typescript@7.13.0 ../../docs/openapi.json -o src/contract.d.ts",
     "build": "tsc --noEmit && vite build"
   },

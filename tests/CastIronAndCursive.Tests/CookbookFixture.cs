@@ -10,12 +10,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
+// Project-based Aspire hosts share build outputs. CI can run the published hosts concurrently.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 public sealed class CookbookFixture : IAsyncLifetime
 {
     private WebApplication? google;
     private DistributedApplication? app;
     private string cookbook = null!;
-    public Uri Web { get; private set; } = null!;
+    public Uri Web => app!.GetEndpoint("web", "http");
     public Uri Api { get; private set; } = null!;
     public Uri Photos { get; private set; } = null!;
     public string EmptyDatabase { get; private set; } = null!;
@@ -51,8 +54,8 @@ public sealed class CookbookFixture : IAsyncLifetime
         EmptyDatabase = (await app.GetConnectionStringAsync("preview", token))!;
         await app.ResourceNotifications.WaitForResourceHealthyAsync("scripts", token);
         ScriptDatabase = (await app.GetConnectionStringAsync("scripts", token))!;
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
-        Web = app.GetEndpoint("web", "http");
+        if (builder.Resources.Any(r => r.Name == "web"))
+            await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
     }
 
     internal CookbookDbContext OpenCookbook() => OpenDatabase(cookbook);

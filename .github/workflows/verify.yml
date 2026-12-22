@@ -8,18 +8,13 @@ on:
 permissions:
   contents: read
 
+env:
+  TEST_OUTPUT: tests/CastIronAndCursive.Tests/bin/Release/net11.0
+
 jobs:
-  verify:
+  frontend:
     runs-on: blacksmith-4vcpu-ubuntu-2604
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - suite: family
-            filter: FullyQualifiedName!~PreviewTests
-          - suite: preview
-            filter: FullyQualifiedName~PreviewTests
+    timeout-minutes: 10
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
@@ -31,23 +26,90 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            src/client/package-lock.json
-            tests/browser/package-lock.json
-      - run: dotnet tool restore
+          cache-dependency-path: src/client/package-lock.json
       - run: npm ci --prefix src/client
+      - run: npm --prefix src/client run contract -- --check
+      - run: dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
+      - name: Test client requests and published frontend
+        run: npm --prefix src/client test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend
+          path: artifacts/frontend
+          if-no-files-found: error
+          retention-days: 1
+
+  backend:
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 10
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet tool restore
+      - run: dotnet publish src/CastIronAndCursive.Web -c Release -o artifacts/api
+      - run: dotnet build tests/CastIronAndCursive.Tests -c Release
+      - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database --configuration Release --no-build
+      - name: Run unit and API integration tests
+        env:
+          CAST_IRON_AND_CURSIVE_PUBLISHED: api
+        run: |
+          dotnet test tests/CastIronAndCursive.Tests -c Release --no-build --filter 'Category!=E2E' \
+            -- RunConfiguration.TreatNoTestsAsError=true xUnit.ParallelizeTestCollections=true
+      - name: Package API, migrations, compiled tests and Aspire with executable permissions
+        run: |
+          find artifacts/api/runtimes "$TEST_OUTPUT/runtimes" -mindepth 1 -maxdepth 1 \
+            ! -name linux-x64 ! -name linux ! -name unix > other-platforms.txt
+          tar -cf backend.tar --exclude-from=other-platforms.txt artifacts/api artifacts/efbundle "$TEST_OUTPUT" \
+            -C "$HOME/.aspire/bundle" dcp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend
+          path: backend.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    needs: [frontend, backend]
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 10
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
       - run: npm ci --prefix tests/browser
-      - name: Build solution and start Playwright
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend
+          path: artifacts/frontend
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend
+      - name: Restore API, migrations, compiled tests and Aspire
+        run: |
+          tar -xf backend.tar
+          mkdir -p "$HOME/.aspire/bundle"
+          mv dcp "$HOME/.aspire/bundle/"
+      - name: Start Playwright
         timeout-minutes: 5
         run: |
           version=$(node -p "require('./tests/browser/node_modules/playwright/package.json').version")
           docker run -di --init --name browsers --network host --shm-size=1g \
             -v "$PWD/tests/browser/node_modules:/tests/node_modules:ro" \
             "mcr.microsoft.com/playwright:v${version}-resolute" \
-            node /tests/node_modules/playwright/cli.js run-server --host 127.0.0.1 --port 0 &
-          browsers=$!
-          dotnet build CastIronAndCursive.slnx
-          wait "$browsers"
+            node /tests/node_modules/playwright/cli.js run-server --host 127.0.0.1 --port 0
           for _ in {1..30}; do
             endpoint=$(docker logs browsers | awk '/^Listening on / {print $3}')
             if [[ "$endpoint" =~ ^ws://127\.0\.0\.1:[0-9]+/$ ]]; then
@@ -58,15 +120,38 @@ jobs:
           done
           docker logs browsers
           exit 1
-      - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database --no-build
-        if: matrix.suite == 'family'
-      - run: npm --prefix src/client run contract -- --check
-        if: matrix.suite == 'family'
-      - run: dotnet test CastIronAndCursive.slnx --no-build --filter '${{ matrix.filter }}' -e CAST_IRON_AND_CURSIVE_BROWSER=1
-      - run: npm --prefix tests/browser test
-        if: matrix.suite == 'preview'
+      - name: Test family and preview journeys
+        env:
+          CAST_IRON_AND_CURSIVE_PUBLISHED: all
+          CAST_IRON_AND_CURSIVE_BROWSER: '1'
+        run: |
+          dotnet vstest "$TEST_OUTPUT/CastIronAndCursive.Tests.dll" --TestCaseFilter:Category=E2E \
+            -- RunConfiguration.TreatNoTestsAsError=true xUnit.ParallelizeTestCollections=true
+      - name: Test standalone deployments
+        run: npm --prefix tests/browser run test:published
+      - name: Stop Playwright
+        if: always()
+        run: docker rm -f browsers
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: browser-evidence
+          path: |
+            artifacts/browser/
+            artifacts/preview/**/*.png
+            artifacts/family/**/*.png
+            artifacts/family/**/*.aria.yml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  images:
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 10
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          persist-credentials: false
       - name: Verify the Railway images
-        if: matrix.suite == 'preview'
         run: |
           docker build -t cookbook-api -f release/api/Dockerfile .
           docker run --rm --network none cookbook-api /app/efbundle --help
@@ -83,17 +168,3 @@ jobs:
             docker rm -f "$id"
             trap - EXIT
           done
-      - name: Stop Playwright
-        if: always()
-        run: docker rm -f browsers
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: browser-evidence-${{ matrix.suite }}
-          path: |
-            artifacts/browser/
-            artifacts/preview/**/*.png
-            artifacts/family/**/*.png
-            artifacts/family/**/*.aria.yml
-          if-no-files-found: ignore
-          retention-days: 7

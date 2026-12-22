@@ -13,18 +13,15 @@ using Xunit;
 
 public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixture>
 {
-    private sealed class BrowserFactAttribute : FactAttribute
-    {
-        public BrowserFactAttribute()
-        {
-            if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") != "1")
-                Skip = "Set CAST_IRON_AND_CURSIVE_BROWSER=1 after installing Playwright to exercise mobile browsers.";
-        }
-    }
-
     [BrowserFact]
-    public Task RelativesCanPublishFromMobileBrowsers() =>
-        BrowserChecks.RunAsync("family", fixture.Web, fixture.Provider);
+    [Trait("Category", "E2E")]
+    public async Task RelativesCanPublishFromMobileBrowsers()
+    {
+        using var client = fixture.Session();
+        Assert.NotEqual(fixture.Api, fixture.Web);
+        Assert.Contains("<title>Cast Iron &amp; Cursive</title>", await client.GetStringAsync(fixture.Web));
+        await BrowserChecks.RunAsync("family", fixture.Web, fixture.Provider);
+    }
 
     [Fact]
     public async Task ApiMatchesThePublishedContract()
@@ -119,7 +116,7 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
     }
 
     [Fact]
-    public async Task CookbookCoverIsServedWhenPostgresIsReady()
+    public async Task ApiIsHealthyWhenPostgresIsReady()
     {
         await using var db = fixture.OpenCookbook();
         Assert.True(await db.Database.CanConnectAsync());
@@ -128,8 +125,6 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
         using var client = fixture.Session();
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/")).StatusCode);
-        Assert.NotEqual(fixture.Api, fixture.Web);
-        Assert.Contains("<title>Cast Iron &amp; Cursive</title>", await client.GetStringAsync(fixture.Web));
         Assert.False((await Read(await client.GetAsync("/api/me"))).GetProperty("preview").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/organizer", null)).StatusCode);
     }
@@ -205,7 +200,7 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
         var replaced = await Read(await owner.PostAsync(path, null));
         var current = await Read(await owner.PostAsync(path, null));
         Assert.Equal(HttpStatusCode.BadRequest, (await Accept(a, replaced)).StatusCode);
-        (await a.GetAsync(fixture.Web)).EnsureSuccessStatusCode();
+        (await a.GetAsync("/api/me")).EnsureSuccessStatusCode();
         var attempts = await Task.WhenAll(Accept(a, current), Accept(b, current));
         Assert.Single(attempts, r => r.IsSuccessStatusCode);
         Assert.Single(attempts, r => r.StatusCode == HttpStatusCode.BadRequest);

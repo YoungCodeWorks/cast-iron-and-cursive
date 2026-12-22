@@ -9,8 +9,19 @@ var migrations = builder.AddExecutable("migrations", executable, root)
     .WithReference(cookbook)
     .WaitFor(cookbook);
 
-var api = builder.AddDotnetProject("api", "../CastIronAndCursive.Web/CastIronAndCursive.Web.csproj")
-    .WithHttpEndpoint()
+var published = builder.Configuration["CAST_IRON_AND_CURSIVE_PUBLISHED"];
+
+IResourceBuilder<ExecutableResource> AddHost(string name, string project, string directory)
+{
+    if (published is null)
+        return builder.AddDotnetProject(name, $"../{project}/{project}.csproj").WithHttpEndpoint();
+
+    var host = builder.AddExecutable(name, "dotnet", Path.Combine(root, "artifacts", directory), $"{project}.dll")
+        .WithHttpEndpoint();
+    return host.WithEnvironment("ASPNETCORE_URLS", $"http://127.0.0.1:{host.GetEndpoint("http").Property(EndpointProperty.TargetPort)}");
+}
+
+var api = AddHost("api", "CastIronAndCursive.Web", "api")
     .WithReference(cookbook)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health");
@@ -41,12 +52,14 @@ if (builder.ExecutionContext.IsRunMode)
         .WithReference(preview).WaitFor(preview);
 }
 
-builder.AddDotnetProject("web", "../CastIronAndCursive.Frontend/CastIronAndCursive.Frontend.csproj")
-    .WithHttpEndpoint()
-    .WithEnvironment("ApiOrigin", api.GetEndpoint("http"))
-    .WaitFor(api)
-    .WithHttpHealthCheck("/health")
-    .WithExternalHttpEndpoints();
+if (published != "api")
+{
+    AddHost("web", "CastIronAndCursive.Frontend", "frontend")
+        .WithEnvironment("ApiOrigin", api.GetEndpoint("http"))
+        .WaitFor(api)
+        .WithHttpHealthCheck("/health")
+        .WithExternalHttpEndpoints();
+}
 
 builder.Build().Run();
 
