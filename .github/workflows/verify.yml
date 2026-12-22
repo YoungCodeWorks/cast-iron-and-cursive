@@ -12,6 +12,14 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: family
+            filter: FullyQualifiedName!~PreviewTests
+          - suite: preview
+            filter: FullyQualifiedName~PreviewTests
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,23 +30,51 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            src/client/package-lock.json
+            tests/browser/package-lock.json
       - run: dotnet tool restore
-      - run: dotnet build src/CastIronAndCursive.Database
-      - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database --no-build
       - run: npm ci --prefix src/client
-      - run: npm --prefix src/client run contract -- --check
-      - run: dotnet build CastIronAndCursive.slnx
       - run: npm ci --prefix tests/browser
-      - run: npx playwright install --with-deps chromium webkit --only-shell
-        working-directory: tests/browser
-      - run: dotnet test CastIronAndCursive.slnx --no-build -e CAST_IRON_AND_CURSIVE_BROWSER=1
+      - name: Build solution and start Playwright
+        timeout-minutes: 5
+        run: |
+          version=$(node -p "require('./tests/browser/node_modules/playwright/package.json').version")
+          docker run -di --init --name browsers --network host --shm-size=1g \
+            -v "$PWD/tests/browser/node_modules:/tests/node_modules:ro" \
+            "mcr.microsoft.com/playwright:v${version}-resolute" \
+            node /tests/node_modules/playwright/cli.js run-server --host 127.0.0.1 --port 0 &
+          browsers=$!
+          dotnet build CastIronAndCursive.slnx
+          wait "$browsers"
+          for _ in {1..30}; do
+            endpoint=$(docker logs browsers | awk '/^Listening on / {print $3}')
+            if [[ "$endpoint" =~ ^ws://127\.0\.0\.1:[0-9]+/$ ]]; then
+              echo "PW_TEST_CONNECT_WS_ENDPOINT=$endpoint" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs browsers
+          exit 1
+      - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database --no-build
+        if: matrix.suite == 'family'
+      - run: npm --prefix src/client run contract -- --check
+        if: matrix.suite == 'family'
+      - run: dotnet test CastIronAndCursive.slnx --no-build --filter '${{ matrix.filter }}' -e CAST_IRON_AND_CURSIVE_BROWSER=1
       - run: npm --prefix tests/browser test
+        if: matrix.suite == 'preview'
+      - name: Stop Playwright
+        if: always()
+        run: docker rm -f browsers
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence
+          name: browser-evidence-${{ matrix.suite }}
           path: |
             artifacts/browser/
+            artifacts/preview/**/*.png
             artifacts/family/**/*.png
             artifacts/family/**/*.aria.yml
           if-no-files-found: ignore

@@ -1,6 +1,7 @@
 import { chromium, devices, expect, test, webkit } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { launch } from './launch.mjs'
 
 const origin = process.env.CAST_IRON_AND_CURSIVE_ORIGIN
 const provider = process.env.CAST_IRON_AND_CURSIVE_PROVIDER
@@ -42,9 +43,9 @@ async function proof(page, info, name) {
 }
 
 for (const [engine, phone] of [[chromium, 'Pixel 5'], [webkit, 'iPhone 13']]) {
-  test(phone + ' family submission and review', async ({ browser }, info) => {
+  test(phone + ' family submission and review', async ({ browser, connectOptions }, info) => {
     test.setTimeout(60000)
-    const mobile = await engine.launch()
+    const mobile = engine === chromium ? browser : await launch(engine, connectOptions)
     const organizer = await browser.newPage()
     const author = await mobile.newPage(devices[phone])
     const reader = await browser.newPage()
@@ -112,7 +113,7 @@ for (const [engine, phone] of [[chromium, 'Pixel 5'], [webkit, 'iPhone 13']]) {
       const picker = author.waitForEvent('filechooser')
       await click(author, 'Choose photos')
       await (await picker).setFiles([back, front])
-      await expect(author.getByRole('alert')).toContainText('1 awaiting confirmation')
+      await expect(author.getByRole('alert')).toContainText('1 awaiting confirmation', { timeout: 15000 })
       await expect(button(author, 'Submit for review')).toBeDisabled()
       await expect(button(author, 'Save draft')).toBeDisabled()
       const navigation = author.waitForEvent('dialog').then(dialog => dialog.dismiss())
@@ -285,7 +286,8 @@ for (const [engine, phone] of [[chromium, 'Pixel 5'], [webkit, 'iPhone 13']]) {
       await expect(organizer.getByText('Returned to the contributor.')).toBeVisible()
       expect(errors).toEqual([])
     } finally {
-      await mobile.close()
+      await author.close()
+      if (mobile !== browser) await mobile.close()
       await organizer.close()
       await reader.close()
     }
