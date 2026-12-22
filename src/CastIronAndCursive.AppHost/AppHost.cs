@@ -3,7 +3,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 var postgres = builder.AddPostgres("postgres");
 var cookbook = postgres.AddDatabase("cookbook");
 
-var web = builder.AddDotnetProject("web", "../FlourAndInk.Web/FlourAndInk.Web.csproj")
+var web = builder.AddDotnetProject("web", "../CastIronAndCursive.Web/CastIronAndCursive.Web.csproj")
     .WithReference(cookbook)
     .WaitFor(cookbook)
     .WithHttpHealthCheck("/health")

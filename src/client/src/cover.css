@@ -54,8 +54,9 @@ body { margin: 0 }
 }
 
 .cover h1 {
-  margin: 0;
-  font: 600 min(13.5vw, 6.75rem)/1.15 Fraunces, Georgia, serif;
+  margin: 0 6%;
+  font: 600 min(13.5vw, 4.25rem)/1.08 Fraunces, Georgia, serif;
+  text-wrap: balance;
   letter-spacing: -0.055em;
 }
 

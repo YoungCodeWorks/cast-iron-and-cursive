@@ -11,7 +11,7 @@ Open the root URL of the web application. The cover should appear immediately wi
 
 ## Driving it with Playwright
 
-Run `npm --prefix tests/browser test` at the repository root. In each device profile the harness navigates to `/`, then reloads. Check for the main landmark, the level-one heading “Flour & Ink”, “Family cookbook” and “Recipes worth passing down”. Both navigations must return 200 with no page errors or horizontal overflow.
+Run `npm --prefix tests/browser test` at the repository root. In each device profile the harness navigates to `/`, then reloads. Check for the main landmark, the level-one heading “Cast Iron & Cursive”, “Family cookbook” and “Recipes worth passing down”. Both navigations must return 200 with no page errors or horizontal overflow.
 
 In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml`, and examine `navigate.png` and `reload.png`. Confirm the rolling pin is visible above the title and the lettering fits inside the card.
 

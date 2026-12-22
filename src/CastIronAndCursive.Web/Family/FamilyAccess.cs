@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Npgsql;
 
-namespace FlourAndInk.Web;
+namespace CastIronAndCursive.Web;
 
 public sealed record Member(Guid Id, Guid FamilyId, string Name, string Role, bool Linked)
 {
@@ -18,7 +18,7 @@ public static partial class FamilyAccess
     {
         var auth = builder.Services.AddAuthentication(Cookies).AddCookie(options =>
         {
-            options.Cookie.Name = preview ? "FlourAndInk.Preview" : "FlourAndInk.Session";
+            options.Cookie.Name = preview ? "CastIronAndCursive.Preview" : "CastIronAndCursive.Session";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()

@@ -1,4 +1,4 @@
-name: Verify Flour and Ink
+name: Verify Cast Iron and Cursive
 
 on:
   pull_request:
@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix src/client
-      - run: dotnet build FlourAndInk.slnx
+      - run: dotnet build CastIronAndCursive.slnx
       - run: npm ci --prefix tests/browser
       - run: npx playwright install --with-deps chromium webkit --only-shell
         working-directory: tests/browser
-      - run: dotnet test FlourAndInk.slnx --no-build -e FLOUR_BROWSER=1
+      - run: dotnet test CastIronAndCursive.slnx --no-build -e CAST_IRON_AND_CURSIVE_BROWSER=1
       - run: npm --prefix tests/browser test
       - uses: actions/upload-artifact@v4
         if: always()

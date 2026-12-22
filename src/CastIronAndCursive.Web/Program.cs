@@ -1,4 +1,4 @@
-using FlourAndInk.Web;
+using CastIronAndCursive.Web;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -39,7 +39,7 @@ if (hasDatabase)
         }
         if (request.Path.StartsWithSegments("/api") &&
             !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
-            request.Headers["X-Flour-Ink"] != "1")
+            request.Headers["X-Cast-Iron-Cursive"] != "1")
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;

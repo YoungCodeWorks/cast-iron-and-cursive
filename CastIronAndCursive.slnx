@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CastIronAndCursive.AppHost/CastIronAndCursive.AppHost.csproj" />
+    <Project Path="src/CastIronAndCursive.ServiceDefaults/CastIronAndCursive.ServiceDefaults.csproj" />
+    <Project Path="src/CastIronAndCursive.Web/CastIronAndCursive.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CastIronAndCursive.Tests/CastIronAndCursive.Tests.csproj" />
+  </Folder>
+</Solution>

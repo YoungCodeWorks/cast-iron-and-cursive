@@ -35,7 +35,7 @@ public class PreviewTests
         const string organizer = "/api/preview/organizer";
         var session = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(organizer, null, token)).StatusCode);
-        client.DefaultRequestHeaders.Add("X-Flour-Ink", "1");
+        client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         if (environment == "Production")
         {
             Assert.False(session.GetProperty("preview").GetBoolean());

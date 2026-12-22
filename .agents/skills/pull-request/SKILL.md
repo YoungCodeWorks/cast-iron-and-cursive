@@ -1,9 +1,9 @@
 ---
 name: pull-request
-description: Create or update any Flour & Ink pull request, including drafts and nonvisual changes. Generate PNG change and architecture diagrams, then publish actual verification results and screenshots in the PR body.
+description: Create or update any Cast Iron & Cursive pull request, including drafts and nonvisual changes. Generate PNG change and architecture diagrams, then publish actual verification results and screenshots in the PR body.
 ---
 
-# Prepare a Flour & Ink pull request
+# Prepare a Cast Iron & Cursive pull request
 
 Compare the proposed head with the target branch. Recheck the diff after new commits and refresh affected evidence. Keep existing issue links and reviewer context. Open new PRs as drafts unless the user requests otherwise.
 
@@ -12,7 +12,7 @@ Compare the proposed head with the target branch. Recheck the diff after new com
 1. **Change diagram.** The very first line must embed a generated PNG with descriptive alt text. Show the trigger, changed behavior and observable outcome from the actual diff. For tooling or documentation, show the changed workflow.
 2. **Architecture diagram when applicable.** If the change affects components, dependencies, persistence, trust boundaries, data flow or deployment, embed a second PNG immediately after the first. Orient a returning reader by labeling components and connections and identifying what changed.
 3. **Summary.** Explain the purpose and link the relevant issues. Call out any migration or setup steps.
-4. **Verification.** List each command or manual check actually performed, where it ran and the observed result. Include failures and relevant skips with reasons. Separate pending checks from completed checks. Use [verify-flour-and-ink](../verify-flour-and-ink/SKILL.md) for the affected journeys and [verify-recipe-fidelity](../verify-recipe-fidelity/SKILL.md) for content changes.
+4. **Verification.** List each command or manual check actually performed, where it ran and the observed result. Include failures and relevant skips with reasons. Separate pending checks from completed checks. Use [verify-cast-iron-and-cursive](../verify-cast-iron-and-cursive/SKILL.md) for the affected journeys and [verify-recipe-fidelity](../verify-recipe-fidelity/SKILL.md) for content changes.
 5. **Screenshots.** Embed actual screenshots with descriptive alt text and a short caption identifying what each proves. Capture the changed states on relevant devices. For a nonvisual PR, show the observable effect in a real API response, test run, rendered document or tool output. A diagram alone does not satisfy this requirement.
 
 ## Make diagrams easy to review

@@ -12,7 +12,7 @@ let origin
 
 test.beforeAll(async () => {
   server = spawn('dotnet', [
-    'FlourAndInk.Web.dll',
+    'CastIronAndCursive.Web.dll',
     '--urls=http://127.0.0.1:0',
     '--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information',
   ], { cwd: publish, stdio: ['ignore', 'pipe', 'inherit'] })
@@ -46,7 +46,7 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
       expect(health.status()).toBe(200)
       expect(await health.text()).toBe('Healthy')
       expect((await (await request.get(`${origin}/api/me`)).json()).preview).toBe(false)
-      expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Flour-Ink': '1' } })).status()).toBe(404)
+      expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Cast-Iron-Cursive': '1' } })).status()).toBe(404)
 
       const index = await readFile(resolve(publish, 'wwwroot/index.html'), 'utf8')
       const errors = []
@@ -61,10 +61,10 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
         expect(response.status()).toBe(200)
         expect(await response.text()).toBe(index)
         await expect(page).toHaveURL(`${origin}/`)
-        await expect(page).toHaveTitle('Flour & Ink')
+        await expect(page).toHaveTitle('Cast Iron & Cursive')
 
         const main = page.getByRole('main')
-        await expect(main.getByRole('heading', { level: 1, name: 'Flour & Ink', exact: true })).toBeVisible()
+        await expect(main.getByRole('heading', { level: 1, name: 'Cast Iron & Cursive', exact: true })).toBeVisible()
         await expect(main.getByText('Family cookbook', { exact: true })).toBeVisible()
         await expect(main.getByText('Recipes worth passing down', { exact: true })).toBeVisible()
         await page.evaluate(() => document.fonts.ready)

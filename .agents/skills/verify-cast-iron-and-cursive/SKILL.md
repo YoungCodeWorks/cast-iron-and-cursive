@@ -1,9 +1,9 @@
 ---
-name: verify-flour-and-ink
-description: Verify Flour & Ink through Aspire, PostgreSQL, Chromium and WebKit. Use for family access, recipe submission, moderation, build, packaging or UI changes.
+name: verify-cast-iron-and-cursive
+description: Verify Cast Iron & Cursive through Aspire, PostgreSQL, Chromium and WebKit. Use for family access, recipe submission, moderation, build, packaging or UI changes.
 ---
 
-# Verify Flour & Ink
+# Verify Cast Iron & Cursive
 
 Read the [feature map](features/README.md) and select the affected journeys. Run from the repo root in a dedicated checkout. Parallel runs in the same checkout share Vite output and Playwright evidence. Keep real credentials and family data out of the run.
 
@@ -17,7 +17,7 @@ npm ci --prefix tests/browser
 cd tests/browser
 npx playwright install chromium webkit --only-shell
 cd ../..
-dotnet build FlourAndInk.slnx
+dotnet build CastIronAndCursive.slnx
 ```
 
 On a clean Linux CI runner, add `--with-deps` to the browser install. The integration suite creates a temporary database and synthetic Google provider. No production credentials are required. Keep real accounts and databases out of this checkout.
@@ -26,18 +26,18 @@ For automated checks the commands in Drive own launch and teardown. To inspect t
 
 ## Doctor
 
-Check `docker info --format '{{.OSType}}'` for `linux`. For a manual run, `aspire describe` must show the intended AppHost with healthy `postgres`, `cookbook` and `web`. If ownership is ambiguous, stop here and isolate the checkout. Open the listed web URL, check `/health` for HTTP 200 and `Healthy`, and confirm a visible Flour & Ink heading at `/`. A successful probe alone can hide missing client files.
+Check `docker info --format '{{.OSType}}'` for `linux`. For a manual run, `aspire describe` must show the intended AppHost with healthy `postgres`, `cookbook` and `web`. If ownership is ambiguous, stop here and isolate the checkout. Open the listed web URL, check `/health` for HTTP 200 and `Healthy`, and confirm a visible Cast Iron & Cursive heading at `/`. A successful probe alone can hide missing client files.
 
 For an automated run, the Playwright setup reads the listening URL from its own child process. Each test checks readiness and compares the HTML actually served with the just-published index before checking the React view. If startup fails inspect build output, Docker availability and the AppHost log for the first failed resource.
 
 ## Drive
 
 ```sh
-dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1
+dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1
 npm --prefix tests/browser test
 ```
 
-Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the cover](features/cover.md) against a standalone publish. Run `dotnet test FlourAndInk.slnx` alone for a fast API check with mobile browsers skipped.
+Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the cover](features/cover.md) against a standalone publish. Run `dotnet test CastIronAndCursive.slnx` alone for a fast API check with mobile browsers skipped.
 
 ## Evidence
 
@@ -49,4 +49,4 @@ The test fixture disposes its AppHost and container. Playwright stops its own we
 
 ## Helpers
 
-`dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1` runs the [Aspire checks](../../../tests/FlourAndInk.Tests/AppHostTests.cs) and launches [family.spec.mjs](../../../tests/browser/family.spec.mjs) with the fixture's ephemeral endpoints. `npm --prefix tests/browser test` publishes and runs the [cover harness](../../../tests/browser/cover.spec.mjs). Update this skill, its map and tests together when a journey changes.
+`dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1` runs the [Aspire checks](../../../tests/CastIronAndCursive.Tests/AppHostTests.cs) and launches [family.spec.mjs](../../../tests/browser/family.spec.mjs) with the fixture's ephemeral endpoints. `npm --prefix tests/browser test` publishes and runs the [cover harness](../../../tests/browser/cover.spec.mjs). Update this skill, its map and tests together when a journey changes.
