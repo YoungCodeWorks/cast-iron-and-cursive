@@ -159,7 +159,7 @@
   font-size: .9rem;
 }
 @container (max-width: 65rem) {
-  .masthead { padding-block: .8rem 0; gap: .3rem .7rem }
+  .masthead { padding-block: .8rem 0; gap: .3rem .7rem; reading-flow: flex-visual }
   .masthead h1 { margin-right: auto }
   .masthead nav { order: 1; flex-basis: 100%; justify-content: center; gap: 2rem }
   .masthead [aria-current]::after { bottom: 0 }
@@ -168,6 +168,7 @@
   .recipe-search { width: 14rem }
 }
 @container (max-width: 51rem) {
+  .index-heading { reading-flow: flex-visual }
   .cards { grid-template-columns: repeat(2, 1fr) }
   .sections { order: 1; flex-basis: 100%; gap: .25rem }
   .sections button { padding-inline: .7rem }

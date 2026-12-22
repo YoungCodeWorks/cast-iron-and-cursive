@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, useRequest, type Collection, type Member, type Recipe, type RecipeChange } from './api'
 import { Book, DishCaption, Illustration, peachCobbler } from './Artwork'
 import { Gallery, PhotoEditor, type UploadState } from './Photos'
@@ -28,7 +28,7 @@ function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
   return (
     <article className="recipe-reader" aria-labelledby="recipe-title">
       <div className="recipe-return">
-        <button className="plain" onClick={back}><span aria-hidden="true">← </span>Back to recipes</button>
+        <button autoFocus className="plain" onClick={back}><span aria-hidden="true">← </span>Back to recipes</button>
         {recipe.section && <span className="section">{recipe.section}</span>}
       </div>
       <div className="recipe-heading">
@@ -169,7 +169,7 @@ function FeaturedRecipe({ recipe, open }: { recipe: Recipe; open: () => void }) 
       <h2>{recipe.title}</h2>
       {recipe.story && <p className="memory">{recipe.story}</p>}
       <div className="feature-actions">
-        <button className="primary" onClick={open}><Book /> View recipe</button>
+        <button id="featured-recipe" className="primary" onClick={open}><Book /> View recipe</button>
         {recipe.timing && <span>
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <circle cx="16" cy="16" r="13" />
@@ -194,15 +194,26 @@ function RecipeIndex({ rows, mine, open, selected }: {
 }) {
   const [section, setSection] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const returnTo = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!selected && returnTo.current) {
+      document.getElementById(returnTo.current)?.focus()
+      returnTo.current = null
+    }
+  }, [selected])
+  function view(recipe: Recipe, trigger: string) {
+    returnTo.current = trigger
+    open(recipe)
+  }
   if (selected) return <RecipePage recipe={selected} back={() => open()} />
   const sections = [...new Set(rows.map(r => r.section))].sort((a, b) => a.localeCompare(b))
   const query = search.trim().toLowerCase()
   const visible = rows.filter(r => (section === null || r.section === section) &&
     (!query || [r.title, r.author, r.submitter, r.ingredients].some(text => text.toLowerCase().includes(query))))
-  const featured = !mine && pickFeaturedRecipe(visible)
+  const featured = !mine && pickFeaturedRecipe(rows)
 
   return <>
-    {featured && <FeaturedRecipe key={featured.id} recipe={featured} open={() => open(featured)} />}
+    {featured && <FeaturedRecipe key={featured.id} recipe={featured} open={() => view(featured, 'featured-recipe')} />}
     <section className="collection stitched" aria-labelledby="index-title">
       <div className="index-heading">
         <h2 id="index-title">{mine ? 'My recipes' : 'Cookbook'}</h2>
@@ -232,7 +243,8 @@ function RecipeIndex({ rows, mine, open, selected }: {
       ) : (
         <div className="cards">
           {visible.map(recipe => (
-            <button key={recipe.id} aria-label={recipe.title || 'Untitled recipe'} onClick={() => open(recipe)}>
+            <button key={recipe.id} id={`recipe-${recipe.id}`} aria-label={recipe.title || 'Untitled recipe'}
+              onClick={event => view(recipe, event.currentTarget.id)}>
               <Dish recipe={recipe} />
               <span className="section">{recipe.section || 'Unfiled'}</span>
               <strong className="recipe-title">{recipe.title || 'Untitled recipe'}</strong>
