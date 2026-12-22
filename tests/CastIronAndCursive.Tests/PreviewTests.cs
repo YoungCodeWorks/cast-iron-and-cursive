@@ -10,10 +10,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 
-[CollectionDefinition("Local preview", DisableParallelization = true)]
-public class PreviewCollection;
-
-[Collection("Local preview")]
 public class PreviewTests
 {
     private static async Task<DistributedApplication> BuildAsync(string environment, CancellationToken token)

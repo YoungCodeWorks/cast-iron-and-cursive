@@ -70,6 +70,8 @@ CI starts two jobs in parallel. **Frontend** checks the generated types, publish
 
 **E2E** waits for both jobs to pass. It downloads both publishes, the migration bundle, the compiled tests and Aspire's orchestrator. With `CAST_IRON_AND_CURSIVE_PUBLISHED=all`, Aspire runs both published apps. The job runs the E2E tests from the test DLL and uses `npm --prefix tests/browser run test:published` for standalone deployments. All suites share Microsoft's Playwright image for the locked npm version. The browsers reach the hosts over loopback.
 
+Both .NET test runs in CI let xUnit run family and preview in parallel. Each stack has its own containers and ports and reads the same published files. Local project launches stay sequential because they share build outputs.
+
 ## Project layout
 
 | Path | Responsibility |

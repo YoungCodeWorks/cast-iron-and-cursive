@@ -10,6 +10,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
+// Project-based Aspire hosts share build outputs. CI can run the published hosts concurrently.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 public sealed class CookbookFixture : IAsyncLifetime
 {
     private WebApplication? google;
