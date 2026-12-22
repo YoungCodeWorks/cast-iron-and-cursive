@@ -7,5 +7,6 @@
     <PackageReference Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
