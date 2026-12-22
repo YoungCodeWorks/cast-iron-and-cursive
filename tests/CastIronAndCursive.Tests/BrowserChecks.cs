@@ -1,6 +1,15 @@
 using System.Diagnostics;
 using Xunit;
 
+internal sealed class BrowserFactAttribute : FactAttribute
+{
+    public BrowserFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") != "1")
+            Skip = "Set CAST_IRON_AND_CURSIVE_BROWSER=1 after installing Playwright to exercise mobile browsers.";
+    }
+}
+
 internal static class BrowserChecks
 {
     public static async Task RunAsync(string suite, Uri origin, string? provider = null)

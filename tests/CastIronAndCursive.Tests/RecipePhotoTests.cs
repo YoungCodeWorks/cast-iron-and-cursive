@@ -8,7 +8,7 @@ using Microsoft.Extensions.Configuration;
 using SkiaSharp;
 using Xunit;
 
-public partial class AppHostTests
+public class PhotoBucketTests
 {
     [Theory]
     [InlineData(null, "family-album.storage.example.test", "/card")]
@@ -26,7 +26,10 @@ public partial class AppHostTests
         Assert.Equal(path, url.AbsolutePath);
         Assert.Contains("/auto/s3/", Uri.UnescapeDataString(url.Query));
     }
+}
 
+public partial class AppHostTests
+{
     private sealed class PausedPhoto(byte[] bytes) : HttpContent
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

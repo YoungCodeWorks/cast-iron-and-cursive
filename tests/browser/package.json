@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "dotnet publish ../../src/CastIronAndCursive.Web -c Release -o ../../artifacts/api && dotnet publish ../../src/CastIronAndCursive.Frontend -c Release -o ../../artifacts/frontend && playwright test cover.spec.mjs --fully-parallel --workers=3 --output=../../artifacts/browser"
+    "test": "dotnet publish ../../src/CastIronAndCursive.Web -c Release -o ../../artifacts/api && dotnet publish ../../src/CastIronAndCursive.Frontend -c Release -o ../../artifacts/frontend && npm run test:published",
+    "test:published": "playwright test cover.spec.mjs --fully-parallel --workers=3 --output=../../artifacts/browser"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

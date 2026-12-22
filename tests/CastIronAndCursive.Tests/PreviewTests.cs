@@ -16,13 +16,8 @@ public class PreviewCollection;
 [Collection("Local preview")]
 public class PreviewTests
 {
-    [Theory]
-    [InlineData("Development")]
-    [InlineData("Production")]
-    public async Task SamplesAreRestrictedToLocalDevelopment(string environment)
+    private static async Task<DistributedApplication> BuildAsync(string environment, CancellationToken token)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-        var token = timeout.Token;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
         if (environment == "Production")
         {
@@ -36,10 +31,32 @@ public class PreviewTests
                 .WithEnvironment("Authentication__Google__ClientId", "")
                 .WithEnvironment("Authentication__Google__ClientSecret", "")
                 .WithEnvironment("Family__OwnerEmail", "");
-        await using var app = await builder.BuildAsync(token);
+        return await builder.BuildAsync(token);
+    }
+
+    [BrowserFact]
+    [Trait("Category", "E2E")]
+    public async Task RelativesCanBrowseLocalSamples()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var token = timeout.Token;
+        await using var app = await BuildAsync("Development", token);
         await app.StartAsync(token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
-        using var client = new HttpClient { BaseAddress = app.GetEndpoint("web", "http") };
+        await BrowserChecks.RunAsync("preview", app.GetEndpoint("web", "http"));
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task SamplesAreRestrictedToLocalDevelopment(string environment)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var token = timeout.Token;
+        await using var app = await BuildAsync(environment, token);
+        await app.StartAsync(token);
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("api", token);
+        using var client = new HttpClient { BaseAddress = app.GetEndpoint("api", "http") };
         const string organizer = "/api/preview/organizer";
         var session = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(organizer, null, token)).StatusCode);
@@ -83,8 +100,5 @@ public class PreviewTests
 
         await using var primary = CookbookFixture.OpenDatabase((await app.GetConnectionStringAsync("cookbook", token))!);
         Assert.False(await primary.GetService<IRelationalDatabaseCreator>().HasTablesAsync(token));
-
-        if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") == "1")
-            await BrowserChecks.RunAsync("preview", client.BaseAddress);
     }
 }
