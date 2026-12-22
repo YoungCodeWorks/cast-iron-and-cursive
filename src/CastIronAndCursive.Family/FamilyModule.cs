@@ -1,0 +1,86 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace CastIronAndCursive.Family;
+
+public static class FamilyModule
+{
+    public static string SessionCookie(bool preview) =>
+        preview ? "CastIronAndCursive.Preview" : "CastIronAndCursive.Session";
+
+    public static void AddFamilyAccess(this WebApplicationBuilder builder, bool preview)
+    {
+        builder.Services.AddScoped<CurrentMember>();
+        builder.Services.AddScoped<ICurrentMember>(services => services.GetRequiredService<CurrentMember>());
+
+        var auth = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+        {
+            options.Cookie.Name = SessionCookie(preview);
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.SlidingExpiration = true;
+        });
+
+        GoogleSignIn.Configure(auth, builder);
+    }
+
+    public static void UseFamilyAccess(this WebApplication app)
+    {
+        GoogleSignIn.UsePublicOrigin(app);
+        app.UseAuthentication();
+    }
+
+    public static void MapFamilyAccess(this WebApplication app, bool preview)
+    {
+        var api = app.MapGroup("/api").WithTags("Family");
+        SessionEndpoints.Map(api, GoogleSignIn.Enabled(app.Configuration), preview);
+        GoogleSignIn.Map(app);
+        if (preview)
+            EnterPreview.Map(api);
+
+        AcceptInvitation.Map(api);
+        var organizers = api.MapGroup("").AddEndpointFilter(Organizer.RequireAsync);
+        ListMembers.Map(organizers);
+        IssueInvitation.Map(organizers);
+        RevokeInvitation.Map(organizers);
+    }
+
+    public static Task<bool> HasFamiliesAsync(DbContext db, CancellationToken token = default) =>
+        db.Set<FamilyRow>().AnyAsync(token);
+
+    public static void AddPreviewFamily(DbContext db, Guid book, Guid sam, Guid lou)
+    {
+        db.Add(new FamilyRow { Id = book, Name = "The Orchard Table" });
+        db.AddRange(
+            new MemberRow { Id = sam, FamilyId = book, Name = "Sam", Role = "organizer", GoogleSubject = "preview:organizer" },
+            new MemberRow { Id = lou, FamilyId = book, Name = "Lou", Role = "contributor", GoogleSubject = "preview:contributor" });
+    }
+
+    public static bool UsePreview(WebApplicationBuilder builder)
+    {
+        var config = builder.Configuration;
+        if (!builder.Environment.IsDevelopment() ||
+            !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientId"]) ||
+            !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientSecret"]) ||
+            !string.IsNullOrWhiteSpace(config["Family:OwnerEmail"]) ||
+            string.IsNullOrWhiteSpace(config.GetConnectionString("preview")))
+            return false;
+
+        var sample = new NpgsqlConnectionStringBuilder(config.GetConnectionString("preview"));
+        var primary = new NpgsqlConnectionStringBuilder(config.GetConnectionString("cookbook"));
+        return sample.Database == "cookbook_preview" && primary.Database == "cookbook" &&
+            sample.Host is "localhost" or "127.0.0.1" or "::1" &&
+            sample.Host == primary.Host && sample.Port == primary.Port;
+    }
+
+    public static bool IsLocal(HttpContext context) =>
+        context.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" &&
+        context.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip) &&
+        context.Request.Headers.GetCommaSeparatedValues("X-Forwarded-For")
+            .All(value => IPAddress.TryParse(value, out var peer) && IPAddress.IsLoopback(peer));
+}

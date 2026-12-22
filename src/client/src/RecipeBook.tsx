@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, useRequest, type Collection, type Member, type Recipe } from './api'
+import { api, useRequest, type Collection, type Member, type Recipe, type RecipeChange } from './api'
 import { Illustration, peachCobbler } from './Artwork'
 
 type Page = keyof Collection | 'add'
@@ -42,7 +42,7 @@ function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
   )
 }
 
-type Decision = 'save' | 'submit' | 'approve' | 'return' | 'archive'
+type Decision = RecipeChange['action']
 const results = {
   save: 'Draft saved.', submit: 'Submitted for review.', approve: 'Recipe approved.',
   return: 'Returned to the contributor.', archive: 'Recipe archived.',
@@ -61,7 +61,7 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
     const fields = action === 'return' || action === 'archive'
       ? { reason }
       : Object.fromEntries(new FormData(form))
-    await api<Recipe>('/api/recipes/' + id, 'PUT', {
+    await api.change(id, {
       ...fields, version: recipe?.version ?? 0, action,
     })
     navigate(destination, results[action])
@@ -179,7 +179,7 @@ export function RecipeBook({ page, member, navigate, onDirty, onPending }: BookP
   useEffect(() => {
     let active = true
     if (page !== 'add') run(async () => {
-      const collection = await api<Collection>('/api/recipes')
+      const collection = await api.recipes()
       if (active) {
         setBook(collection)
         onPending(collection.pending.length)

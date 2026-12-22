@@ -6,8 +6,25 @@ Help families collect recipes, review them against the originals, and publish a 
 
 - Start with [README.md](README.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
 - Run local integration through `src/CastIronAndCursive.AppHost`. Declare resources such as PostgreSQL there and consume configuration from Aspire. Avoid fixed local ports or credentials.
-- Keep shared infrastructure such as health checks and telemetry in `src/CastIronAndCursive.ServiceDefaults`. Put cookbook behavior in `src/CastIronAndCursive.Web` and the React, TypeScript and Vite UI in `src/client`.
-- Keep the ASP.NET Core app deployable with the built client on Railway, independent of the local Aspire dashboard.
+- Keep shared infrastructure such as health checks and telemetry in `src/CastIronAndCursive.ServiceDefaults`.
+
+## Design API-first features
+
+- Start each capability with its HTTP contract and permissions. Give operations stable names, typed request and response schemas, and documented error responses. Test the API directly before wiring up the UI.
+- Keep [OpenAPI](docs/openapi.json) and the [generated TypeScript types](src/client/src/contract.d.ts) in sync using the [README commands](README.md#work-on-the-api). Review the contract diff and preserve compatibility with independently deployed clients. Use generated types in the client.
+- Keep the backend a modular monolith. Compose modules in `src/CastIronAndCursive.Web`. Put each use case in a vertical slice inside its owning module, with routing, authorization, validation, behavior and persistence together. Share code within the module when several slices need it.
+- Family owns sessions, membership and invitations. Recipes owns revisions, review and publication. Keep implementation details internal. Integrate through explicit contracts such as `ICurrentMember` and family-scoped queries owned by Family. Only the owning module writes its tables. Add new modules for distinct business capabilities.
+
+## Keep deployments independent
+
+- Publish the ASP.NET Core API without Node or client assets. Keep React, TypeScript and Vite in `src/client`. Serve the built client from `src/CastIronAndCursive.Frontend`. Both hosts must deploy independently on Railway without Aspire.
+- Configure the frontend with `ApiOrigin`. Preserve same-origin browser access to API and authentication routes through its proxy. Keep database access, provider credentials and permission checks on the backend.
+
+## Evolve the database with EF Core
+
+- Use EF Core for all application data access, including preview data and test fixtures. Write queries, joins and projections in LINQ and keep filtering on the database server. Use tracked entities and `SaveChangesAsync` for writes or conditional `ExecuteUpdateAsync` and `ExecuteDeleteAsync` for atomic set operations. Avoid handwritten SQL, database views, functions and stored procedures.
+- Define tables, relationships, indexes and constraints in the owning module. Compose them in `CookbookDbContext` with one EF Core migration history for PostgreSQL. Use `dotnet ef migrations add` to generate the entire migration and snapshot. Keep `Up` and `Down` generated. Correct the model and re-scaffold unshipped migrations instead of writing DDL by hand.
+- Follow the [schema workflow](README.md#change-the-schema). Apply migrations through the Aspire migration job or the published backend's `--migrate` pre-deploy command. Keep schema changes out of request handling and normal API startup. Verify fresh installation, rollback, repeat application and the pending model changes check on disposable databases.
 
 ## Protect family content
 

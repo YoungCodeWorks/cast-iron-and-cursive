@@ -1,6 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using CastIronAndCursive.Family;
+using CastIronAndCursive.Recipes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Xunit;
 
 public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixture>
@@ -19,13 +25,52 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         BrowserChecks.RunAsync("family", fixture.Web, fixture.Provider);
 
     [Fact]
+    public async Task ApiMatchesThePublishedContract()
+    {
+        using var client = fixture.Session();
+        var contract = await client.GetStringAsync("/openapi/v1.json");
+        var file = Path.GetFullPath("../../../../../docs/openapi.json", AppContext.BaseDirectory);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(await File.ReadAllTextAsync(file)), JsonNode.Parse(contract)),
+            "The API contract changed. Regenerate docs/openapi.json with --openapi and review the diff.");
+    }
+
+    [Fact]
+    public async Task DeploymentSqlCanBeAppliedTwice()
+    {
+        await using var db = CookbookFixture.OpenDatabase(fixture.ScriptDatabase);
+        var script = db.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        await db.Database.ExecuteSqlRawAsync(script);
+        await db.Database.ExecuteSqlRawAsync(script);
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.False(await db.Set<RecipeRevision>().AnyAsync());
+    }
+
+    [Fact]
+    public async Task EmptyDatabaseCanMigrateConcurrentlyAndRollBack()
+    {
+        await using var first = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
+        await using var second = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
+        await Task.WhenAll(first.Database.MigrateAsync(), second.Database.MigrateAsync());
+        Assert.Empty(await first.Database.GetPendingMigrationsAsync());
+
+        await first.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase);
+        Assert.Empty(await first.Database.GetAppliedMigrationsAsync());
+        await first.Database.MigrateAsync();
+        Assert.Empty(await first.Database.GetPendingMigrationsAsync());
+    }
+
+    [Fact]
     public async Task CookbookCoverIsServedWhenPostgresIsReady()
     {
-        await using var query = fixture.Database.CreateCommand("select current_database()");
-        Assert.Equal("cookbook", await query.ExecuteScalarAsync());
+        await using var db = fixture.OpenCookbook();
+        Assert.True(await db.Database.CanConnectAsync());
+        Assert.Equal("cookbook", db.Database.GetDbConnection().Database);
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         using var client = fixture.Session();
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
-        Assert.Contains("<title>Cast Iron &amp; Cursive</title>", await client.GetStringAsync("/"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/")).StatusCode);
+        Assert.NotEqual(fixture.Api, fixture.Web);
+        Assert.Contains("<title>Cast Iron &amp; Cursive</title>", await client.GetStringAsync(fixture.Web));
         Assert.False((await Read(await client.GetAsync("/api/me"))).GetProperty("preview").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/organizer", null)).StatusCode);
     }
@@ -94,14 +139,14 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         (await owner.DeleteAsync(path)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await Accept(a, first)).StatusCode);
         var expired = await Read(await owner.PostAsync(path, null));
-        await using var expire = fixture.Database.CreateCommand("update members set invite_expires_at = now() - interval '1 hour' where id = $1");
-        expire.Parameters.AddWithValue(id);
-        Assert.Equal(1, await expire.ExecuteNonQueryAsync());
+        await using var db = fixture.OpenCookbook();
+        Assert.Equal(1, await db.Set<MemberRow>().Where(m => m.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.InviteExpiresAt, DateTimeOffset.UtcNow.AddHours(-1))));
         Assert.Equal(HttpStatusCode.BadRequest, (await Accept(b, expired)).StatusCode);
         var replaced = await Read(await owner.PostAsync(path, null));
         var current = await Read(await owner.PostAsync(path, null));
         Assert.Equal(HttpStatusCode.BadRequest, (await Accept(a, replaced)).StatusCode);
-        (await a.GetAsync("/")).EnsureSuccessStatusCode();
+        (await a.GetAsync(fixture.Web)).EnsureSuccessStatusCode();
         var attempts = await Task.WhenAll(Accept(a, current), Accept(b, current));
         Assert.Single(attempts, r => r.IsSuccessStatusCode);
         Assert.Single(attempts, r => r.StatusCode == HttpStatusCode.BadRequest);
@@ -116,12 +161,14 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         await fixture.Login(owner);
         using var author = await Contributor(owner, "Cousin B");
         using var reader = await Contributor(owner, "Reader C");
-        await using var seed = fixture.Database.CreateCommand("""
-            with other as (insert into families(name) values ('Another table') returning id)
-            insert into members(family_id, name, role, google_subject)
-            select id, 'Other organizer', 'organizer', 'other' from other
-            """);
-        await seed.ExecuteNonQueryAsync();
+        await using var db = fixture.OpenCookbook();
+        var family = new FamilyRow { Id = Guid.NewGuid(), Name = "Another table" };
+        db.Add(family);
+        db.Add(new MemberRow
+        {
+            FamilyId = family.Id, Name = "Other organizer", Role = "organizer", GoogleSubject = "other"
+        });
+        await db.SaveChangesAsync();
         using var other = fixture.Session();
         await fixture.Login(other, "other");
         var memberId = (await Read(await author.GetAsync("/api/me"))).GetProperty("member").GetProperty("id").GetGuid();
@@ -157,6 +204,7 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         Assert.Single(decisions, r => r.IsSuccessStatusCode);
         Assert.Single(decisions, r => r.StatusCode == HttpStatusCode.Conflict);
         var published = await Read(await reader.GetAsync(path));
+        Assert.Equal("Cousin B", published.GetProperty("submitter").GetString());
         Assert.Equal("Aunt A", published.GetProperty("author").GetString());
         Assert.Equal(original, published.GetProperty("ingredients").GetString());
         Assert.Equal(steps, published.GetProperty("directions").GetString());

@@ -4,7 +4,8 @@ using System.Text.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
-using Npgsql;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 
 [CollectionDefinition("Local preview", DisableParallelization = true)]
@@ -21,13 +22,13 @@ public class PreviewTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var token = timeout.Token;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
-        var web = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "web");
-        builder.CreateResourceBuilder(web)
-            .WithEnvironment("DOTNET_ENVIRONMENT", environment)
-            .WithEnvironment("ASPNETCORE_ENVIRONMENT", environment)
-            .WithEnvironment("Authentication__Google__ClientId", "")
-            .WithEnvironment("Authentication__Google__ClientSecret", "")
-            .WithEnvironment("Family__OwnerEmail", "");
+        foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>().Where(r => r.Name is "api" or "migrations"))
+            builder.CreateResourceBuilder(resource)
+                .WithEnvironment("DOTNET_ENVIRONMENT", environment)
+                .WithEnvironment("ASPNETCORE_ENVIRONMENT", environment)
+                .WithEnvironment("Authentication__Google__ClientId", "")
+                .WithEnvironment("Authentication__Google__ClientSecret", "")
+                .WithEnvironment("Family__OwnerEmail", "");
         await using var app = await builder.BuildAsync(token);
         await app.StartAsync(token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
@@ -44,12 +45,21 @@ public class PreviewTests
         }
 
         Assert.True(session.GetProperty("preview").GetBoolean());
+        using var remote = new HttpClient { BaseAddress = app.GetEndpoint("api", "http") };
+        remote.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.1");
+        Assert.Equal(HttpStatusCode.NotFound, (await remote.GetAsync("/api/me", token)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/owner", null, token)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(organizer, null, token)).StatusCode);
         var book = await client.GetFromJsonAsync<JsonElement>("/api/recipes", token);
-        Assert.Equal(3, book.GetProperty("published").GetArrayLength());
+        var credits = book.GetProperty("published").EnumerateArray().ToDictionary(
+            recipe => recipe.GetProperty("author").GetString()!,
+            recipe => recipe.GetProperty("submitter").GetString());
+        Assert.Equal(3, credits.Count);
+        Assert.Equal("Sam", credits["Nell"]);
         Assert.Contains(book.GetProperty("published").EnumerateArray(), r =>
             r.GetProperty("title").GetString() == "Summer Peach Cobbler");
+        Assert.Equal("Sam", credits["Aunt June"]);
+        Assert.Equal("Lou", credits["Grandpa Ray"]);
         var pending = Assert.Single(book.GetProperty("pending").EnumerateArray());
         Assert.Contains("1 1/2 cups cold water", pending.GetProperty("ingredients").GetString());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/members", token)).StatusCode);
@@ -62,9 +72,8 @@ public class PreviewTests
         Assert.Contains(personal.GetProperty("mine").EnumerateArray(), r =>
             r.GetProperty("id").GetGuid() == pending.GetProperty("id").GetGuid());
 
-        await using var primary = NpgsqlDataSource.Create((await app.GetConnectionStringAsync("cookbook", token))!);
-        await using var query = primary.CreateCommand("select to_regclass('public.families') is null");
-        Assert.Equal(true, await query.ExecuteScalarAsync(token));
+        await using var primary = CookbookFixture.OpenDatabase((await app.GetConnectionStringAsync("cookbook", token))!);
+        Assert.False(await primary.GetService<IRelationalDatabaseCreator>().HasTablesAsync(token));
 
         if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") == "1")
             await BrowserChecks.RunAsync("preview", client.BaseAddress);

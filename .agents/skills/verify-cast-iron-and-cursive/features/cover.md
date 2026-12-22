@@ -17,4 +17,4 @@ In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `na
 
 ## Gotchas
 
-Both illustrations are decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. A standalone publish can show this screen without PostgreSQL. Use the Aspire test for the database check.
+Both illustrations are decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. The standalone frontend can show this screen without an API. The proxy check starts a separate API with no database, verifies that its root returns 404 and checks the session through the frontend. Use the Aspire test for the database check.

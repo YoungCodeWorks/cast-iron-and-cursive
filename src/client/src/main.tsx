@@ -19,18 +19,18 @@ function CookbookCover({ session, invite, openBook }: {
   const signedIn = session?.member
 
   async function preview(role: 'organizer' | 'contributor') {
-    await api('/api/preview/' + role, 'POST')
+    await api.preview(role)
     location.replace('/')
   }
 
   async function accept() {
-    await api('/api/accept', 'POST', { token: invite })
+    await api.accept({ token: invite })
     history.replaceState(null, '', '/')
     location.reload()
   }
 
   async function signOut() {
-    await api('/api/logout', 'POST')
+    await api.logout()
     location.reload()
   }
 
@@ -110,7 +110,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
   async function signOut() {
     if (dirty && !confirm('Discard your unsaved changes and sign out?')) return
     setDirty(false)
-    await api('/api/logout', 'POST')
+    await api.logout()
     location.replace('/')
   }
 
@@ -167,7 +167,10 @@ function App() {
   const { run, error } = useRequest()
 
   useEffect(() => {
-    run(async () => setSession(await api<Session>('/api/me')))
+    run(async () => {
+      const { hasApi } = await api.config()
+      if (hasApi) setSession(await api.session())
+    })
     const readInvite = () => setInvite(new URLSearchParams(location.hash.slice(1)).get('invite'))
     window.addEventListener('hashchange', readInvite)
     return () => window.removeEventListener('hashchange', readInvite)

@@ -5,17 +5,12 @@
   <ItemGroup>
     <ProjectReference Include="../CastIronAndCursive.ServiceDefaults/CastIronAndCursive.ServiceDefaults.csproj" />
     <PackageReference Include="Aspire.Npgsql" Version="$(AspireVersion)" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="11.0.1" />
-    <EmbeddedResource Include="Family/*.sql;Recipes/*.sql" LogicalName="%(Filename)%(Extension)" />
+    <ProjectReference Include="../CastIronAndCursive.Family/CastIronAndCursive.Family.csproj" />
+    <ProjectReference Include="../CastIronAndCursive.Recipes/CastIronAndCursive.Recipes.csproj" />
+    <InternalsVisibleTo Include="CastIronAndCursive.Tests" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
   </ItemGroup>
-
-  <Target Name="BuildClient" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
-    <Exec WorkingDirectory="../client" Command="npm run build" />
-    <ItemGroup>
-      <ClientAsset Include="../client/dist/**/*" />
-      <None Include="@(ClientAsset)"
-            Link="wwwroot/%(ClientAsset.RecursiveDir)%(ClientAsset.Filename)%(ClientAsset.Extension)"
-            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
-  </Target>
 </Project>
