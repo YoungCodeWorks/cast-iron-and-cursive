@@ -1,0 +1,20 @@
+# Open the family cookbook cover
+
+## Sub-features
+
+- Open the home page directly on a desktop or phone.
+- Reload the page with the same title, artwork, and caption.
+
+## How to get to it (user POV)
+
+Open the root URL of the web application. The cover should appear immediately without a login. Reload using the browser. No form submission or data change is expected.
+
+## Driving it with Playwright
+
+Run `npm --prefix tests/browser test` at the repository root. In each device profile the harness navigates to `/`, then reloads. Check for the main landmark, the level-one heading “Flour & Ink”, “Family cookbook” and “Recipes worth passing down”. Both navigations must return 200 with no page errors or horizontal overflow.
+
+In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml`, and examine `navigate.png` and `reload.png`. Confirm the rolling pin is visible above the title and the lettering fits inside the card.
+
+## Gotchas
+
+The rolling pin is decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. A standalone publish can show this screen without PostgreSQL. Use the Aspire test for the database check.

@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/test-results/
+**/playwright-report/
+artifacts/
+.vs/
+.idea/
+*.user
+*.log
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+.DS_Store

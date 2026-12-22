@@ -1,0 +1,65 @@
+:root {
+  color: #872d26;
+  background-color: #f3e8d2;
+  background-image:
+    linear-gradient(90deg, #a8744610 1px, transparent 1px),
+    linear-gradient(#a8744610 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+
+main {
+  position: relative;
+  margin-block: 3rem;
+  width: min(88vw, 45rem);
+  padding-block: clamp(3.5rem, 8vw, 5rem);
+  text-align: center;
+  background: #fffaf0;
+  outline: 3px double #ad554b;
+  outline-offset: -13px;
+  box-shadow: 1px 2px 4px #55351424, 3px 12px 26px #55351417;
+}
+
+main::before {
+  content: '';
+  position: absolute;
+  inset: -1rem 32% auto;
+  height: 2.4rem;
+  transform: rotate(-4deg);
+  background:
+    repeating-linear-gradient(90deg, #31597842 0 10px, transparent 10px 20px),
+    repeating-linear-gradient(#31597842 0 10px, transparent 10px 20px),
+    #f6f1e1e8;
+}
+
+.edition {
+  margin: 0;
+  font: bold 0.8rem/1.4 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+
+img {
+  width: min(54%, 17.5rem);
+  height: auto;
+  margin-top: 1.75rem;
+}
+
+h1 {
+  margin: 0;
+  font: 600 min(13.5vw, 6.75rem)/1.15 Fraunces, Georgia, serif;
+  letter-spacing: -0.055em;
+}
+
+.note {
+  color: #224561;
+  margin: 0.9rem 1rem 0;
+  transform: rotate(-2deg);
+  font: 500 min(7vw, 2.45rem)/1.15 Caveat, cursive;
+}
