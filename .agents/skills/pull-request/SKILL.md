@@ -1,11 +1,25 @@
 ---
 name: pull-request
-description: Create or update any Cast Iron & Cursive pull request, including drafts and nonvisual changes. Generate PNG change and architecture diagrams, then publish actual verification results and screenshots in the PR body.
+description: Create or update any Cast Iron & Cursive pull request, including drafts and nonvisual changes. Get a first-principles review from GPT-6.2 Sol, flag decisions for human review, and publish PNG diagrams, verification results and screenshots.
 ---
 
 # Prepare a Cast Iron & Cursive pull request
 
 Compare the proposed head with the target branch. Recheck the diff after new commits and refresh affected evidence. Keep existing issue links and reviewer context. Open new PRs as drafts unless the user requests otherwise.
+
+## Get a first-principles review from GPT-6.2 Sol
+
+Before creating or updating a PR, including a draft, spawn an independent, read-only reviewer with `model="gpt-6.2-sol"` and `fork_turns="none"`. Give it the original request, relevant issue or acceptance criteria, explicit non-goals, the base and proposed head, and available verification evidence. Include any local changes intended for the PR. Ask it to inspect the actual diff, surrounding code and tests.
+
+Have the reviewer state the problem in one sentence and identify the smallest observable outcome that solves it. Trace how the change produces that outcome and what must keep working. For each added abstraction, dependency or special case, ask what current requirement would fail without it. Skip speculative future needs, unrelated cleanup and style preferences.
+
+Classify actionable findings by file and line, in order of impact.
+
+- **Must fix** — Show a concrete failure or unmet requirement, its impact and the smallest correction.
+- **Simplify** — Identify what can be removed or combined, why the simpler approach preserves the required behavior and how to verify it.
+- **Needs human review** — When the evidence leaves a consequential choice unresolved, state what is uncertain, the precise question for the author, and the tradeoff or risk. Say whether the decision affects merging.
+
+Check findings against the code and evidence. Resolve questions you can verify locally. Report a clean review when there are no findings. Recheck affected areas with the reviewer after changes. If GPT-6.2 Sol is unavailable, disclose the missing review and leave it pending.
 
 ## Assemble the PR body in this order
 
@@ -13,7 +27,8 @@ Compare the proposed head with the target branch. Recheck the diff after new com
 2. **Architecture diagram when applicable.** If the change affects components, dependencies, persistence, trust boundaries, data flow or deployment, embed a second PNG immediately after the first. Orient a returning reader by labeling components and connections and identifying what changed.
 3. **Summary.** Explain the purpose and link the relevant issues. Call out any migration or setup steps.
 4. **Verification.** List each command or manual check actually performed, where it ran and the observed result. Include failures and relevant skips with reasons. Separate pending checks from completed checks. Use [verify-cast-iron-and-cursive](../verify-cast-iron-and-cursive/SKILL.md) for the affected journeys and [verify-recipe-fidelity](../verify-recipe-fidelity/SKILL.md) for content changes.
-5. **Screenshots.** Embed actual screenshots with descriptive alt text and a short caption identifying what each proves. Capture the changed states on relevant devices. For a nonvisual PR, show the observable effect in a real API response, test run, rendered document or tool output. A diagram alone does not satisfy this requirement.
+5. **First-principles review.** Summarize the verdict from GPT-6.2 Sol and any fixes or simplifications made. Flag outstanding findings under their classifications above. Make questions for the author easy to find and include the affected code locations.
+6. **Screenshots.** Embed actual screenshots with descriptive alt text and a short caption identifying what each proves. Capture the changed states on relevant devices. For a nonvisual PR, show the observable effect in a real API response, test run, rendered document or tool output. A diagram alone does not satisfy this requirement.
 
 ## Make diagrams easy to review
 

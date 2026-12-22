@@ -3,13 +3,13 @@ var builder = DistributedApplication.CreateBuilder(args);
 var postgres = builder.AddPostgres("postgres");
 var cookbook = postgres.AddDatabase("cookbook");
 
-const string backend = "../CastIronAndCursive.Web/CastIronAndCursive.Web.csproj";
-var migrations = builder.AddDotnetProject("migrations", backend)
-    .WithArgs("--migrate")
+var root = Path.GetFullPath("../..", builder.AppHostDirectory);
+var executable = Path.Combine(root, "artifacts", OperatingSystem.IsWindows() ? "efbundle.exe" : "efbundle");
+var migrations = builder.AddExecutable("migrations", executable, root)
     .WithReference(cookbook)
     .WaitFor(cookbook);
 
-var api = builder.AddDotnetProject("api", backend)
+var api = builder.AddDotnetProject("api", "../CastIronAndCursive.Web/CastIronAndCursive.Web.csproj")
     .WithHttpEndpoint(env: "ASPNETCORE_HTTP_PORTS")
     .WithReference(cookbook)
     .WaitForCompletion(migrations)
@@ -35,9 +35,10 @@ if (builder.ExecutionContext.IsRunMode)
         .WaitFor(storage);
 
     var preview = postgres.AddDatabase("preview", "cookbook_preview");
-    foreach (var project in new[] { migrations, api })
-        project.WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)
-            .WithReference(preview).WaitFor(preview);
+    migrations.WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
+        .WithReference(preview).WaitFor(preview);
+    api.WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)
+        .WithReference(preview).WaitFor(preview);
 }
 
 builder.AddDotnetProject("web", "../CastIronAndCursive.Frontend/CastIronAndCursive.Frontend.csproj")

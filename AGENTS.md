@@ -24,7 +24,7 @@ Help families collect recipes, review them against the originals, and publish a 
 
 - Use EF Core for all application data access, including preview data and test fixtures. Write queries, joins and projections in LINQ and keep filtering on the database server. Use tracked entities and `SaveChangesAsync` for writes or conditional `ExecuteUpdateAsync` and `ExecuteDeleteAsync` for atomic set operations. Avoid handwritten SQL, database views, functions and stored procedures.
 - Define tables, relationships, indexes and constraints in the owning module. Compose them in `CookbookDbContext` with one EF Core migration history for PostgreSQL. Use `dotnet ef migrations add` to generate the entire migration and snapshot. Keep `Up` and `Down` generated. Correct the model and re-scaffold unshipped migrations instead of writing DDL by hand.
-- Follow the [schema workflow](README.md#change-the-schema). Apply migrations through the Aspire migration job or the published backend's `--migrate` pre-deploy command. Keep schema changes out of request handling and normal API startup. Verify fresh installation, rollback, repeat application and the pending model changes check on disposable databases.
+- Follow the [schema workflow](README.md#change-the-schema). Use the EF Core migration bundle from `CastIronAndCursive.Database`. Aspire runs it before the API locally. Keep schema changes and pending migration checks out of request handling and API startup. Verify fresh installation, rollback, repeat application and the pending model changes check on disposable databases.
 
 ## Protect family content
 

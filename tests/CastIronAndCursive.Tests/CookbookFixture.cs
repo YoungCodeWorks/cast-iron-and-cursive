@@ -1,8 +1,7 @@
-extern alias api;
-
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using CastIronAndCursive.Database;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -10,7 +9,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Xunit;
-using CookbookDbContext = api::CastIronAndCursive.Web.CookbookDbContext;
 
 public sealed class CookbookFixture : IAsyncLifetime
 {
@@ -21,6 +19,7 @@ public sealed class CookbookFixture : IAsyncLifetime
     public Uri Api { get; private set; } = null!;
     public Uri Photos { get; private set; } = null!;
     public string EmptyDatabase { get; private set; } = null!;
+    public string MigrationBundle { get; private set; } = null!;
     public string ScriptDatabase { get; private set; } = null!;
     public string Provider => google!.Urls.Single();
 
@@ -30,6 +29,7 @@ public sealed class CookbookFixture : IAsyncLifetime
         var token = timeout.Token;
         google = await StartIdentityProvider(token);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
+        MigrationBundle = builder.Resources.OfType<ExecutableResource>().Single(r => r.Name == "migrations").Command;
         builder.CreateResourceBuilder(builder.Resources.OfType<PostgresServerResource>().Single())
             .AddDatabase("scripts");
         foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>().Where(r => r.Name is "api" or "migrations"))

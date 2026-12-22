@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using CastIronAndCursive.Recipes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 using Xunit;
 
 public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixture>
@@ -46,17 +48,74 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
     }
 
     [Fact]
-    public async Task EmptyDatabaseCanMigrateConcurrentlyAndRollBack()
+    public async Task BundleCanMigrateConcurrentlyRepeatAndRollBack()
     {
-        await using var first = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
-        await using var second = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
-        await Task.WhenAll(first.ApplyMigrationsAsync(), second.ApplyMigrationsAsync());
-        Assert.Empty(await first.Database.GetPendingMigrationsAsync());
+        await using var db = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
+        await Task.WhenAll(RunBundle(), RunBundle());
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        await RunPreviewBundle(configuredPort: fixture.Api.Port);
+        Assert.False(await FamilyModule.HasFamiliesAsync(db));
+        Assert.False(await db.Set<RecipeRevision>().AnyAsync());
 
-        await first.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase);
-        Assert.Empty(await first.Database.GetAppliedMigrationsAsync());
-        await first.Database.MigrateAsync();
-        Assert.Empty(await first.Database.GetPendingMigrationsAsync());
+        await RunPreviewBundle(Migration.InitialDatabase);
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
+        await RunPreviewBundle();
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.True(await FamilyModule.HasFamiliesAsync(db));
+
+        Task RunBundle()
+        {
+            var start = new ProcessStartInfo(fixture.MigrationBundle)
+            {
+                Environment =
+                {
+                    ["DOTNET_ENVIRONMENT"] = "Production",
+                    ["ConnectionStrings__cookbook"] = fixture.EmptyDatabase
+                }
+            };
+            return ExecuteBundle(start);
+        }
+
+        Task RunPreviewBundle(string? migration = null, int? configuredPort = null)
+        {
+            var configured = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
+            var start = new ProcessStartInfo(fixture.MigrationBundle);
+            start.Environment["DOTNET_ENVIRONMENT"] = "Development";
+            start.Environment["Authentication__Google__ClientId"] = "";
+            start.Environment["Authentication__Google__ClientSecret"] = "";
+            start.Environment["Family__OwnerEmail"] = "";
+            if (migration is not null)
+                start.ArgumentList.Add(migration);
+            if (configuredPort is int port)
+            {
+                var target = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
+                configured.Port = port;
+                start.Environment["PGPASSWORD"] = target.Password;
+                target.Remove("Password");
+                start.ArgumentList.Add("--connection");
+                start.ArgumentList.Add(target.ConnectionString);
+            }
+            start.Environment["ConnectionStrings__preview"] = configured.ConnectionString;
+            configured.Database = "cookbook";
+            start.Environment["ConnectionStrings__cookbook"] = configured.ConnectionString;
+            return ExecuteBundle(start);
+        }
+
+        static async Task ExecuteBundle(ProcessStartInfo start)
+        {
+            using var bundle = Process.Start(start)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            try
+            {
+                await bundle.WaitForExitAsync(timeout.Token);
+            }
+            finally
+            {
+                if (!bundle.HasExited) bundle.Kill(entireProcessTree: true);
+            }
+            Assert.Equal(0, bundle.ExitCode);
+        }
     }
 
     [Fact]

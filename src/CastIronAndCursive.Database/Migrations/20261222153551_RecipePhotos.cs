@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace CastIronAndCursive.Web.Migrations;
+namespace CastIronAndCursive.Database.Migrations;
 
 /// <inheritdoc />
 public partial class _20261222153551_RecipePhotos : Migration
