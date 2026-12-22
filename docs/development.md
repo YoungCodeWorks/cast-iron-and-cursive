@@ -15,7 +15,7 @@ aspire run
 
 Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without the Aspire CLI. If your browser needs to trust the local dashboard certificate, follow the .NET development certificate instructions for your OS. Keep the dashboard login URL private.
 
-Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
+Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. Aspire binds both app processes to localhost on dynamic ports. Neither needs a Windows Firewall exception. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
 
 With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. See [Adding recipe photos](photos.md) for card uploads and file limits. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
@@ -62,6 +62,8 @@ npm --prefix tests/browser test
 ```
 
 The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute for Google. It checks access across families, invitation races, and publication of revisions. With `CAST_IRON_AND_CURSIVE_BROWSER=1`, it also drives local preview and family sessions with Playwright using desktop Chromium, Pixel 5 Chromium and iPhone 13 WebKit emulation. Omit that flag for the API tests alone. The npm command tests a standalone publish on desktop and mobile Chromium. Inspect the evidence in `artifacts/preview/`, `artifacts/family/` and `artifacts/browser/`. Each suite replaces its own previous results.
+CI runs the family and preview suites on separate runners. Each runner starts Microsoft's Playwright image for the locked npm version while the solution builds. The browsers reach Aspire and the standalone hosts over loopback. Preview and cover tests run in parallel across devices. The two family journeys run in sequence because they share a review queue.
+
 ## Project layout
 
 | Path | Responsibility |

@@ -1,11 +1,14 @@
 import { chromium, devices, expect, test, webkit } from '@playwright/test'
+import { launch } from './launch.mjs'
 
 const origin = process.env.CAST_IRON_AND_CURSIVE_ORIGIN
 const cobbler = 'Summer Peach Cobbler'
 
+test.describe.configure({ mode: 'parallel' })
+
 for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 5'], [webkit, 'iPhone 13']]) {
-  test(device + ' local recipe box', async ({}, info) => {
-    const browser = await engine.launch()
+  test(device + ' local recipe box', async ({ connectOptions }, info) => {
+    const browser = await launch(engine, connectOptions)
     const page = await browser.newPage(devices[device])
     const button = name => page.getByRole('button', { name, exact: true })
     const errors = []
