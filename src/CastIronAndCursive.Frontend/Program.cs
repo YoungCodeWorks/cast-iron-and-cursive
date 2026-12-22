@@ -30,24 +30,21 @@ if (!string.IsNullOrWhiteSpace(cookbookHost))
     if (Uri.CheckHostName(cookbookHost) != UriHostNameType.Dns)
         throw new InvalidOperationException("CookbookHost must be a DNS hostname without a scheme or port.");
 
-    app.Use(async (context, next) =>
+    app.Use((context, next) =>
     {
         var request = context.Request;
-        if (string.Equals(request.Host.Host, cookbookHost, StringComparison.OrdinalIgnoreCase))
+        if (request.Host.Host.Equals(cookbookHost, StringComparison.OrdinalIgnoreCase))
             context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
         else if (request.Path == "/" || request.Path == "/index.html")
             request.Path = "/beta.html";
         else if (!request.Path.StartsWithSegments("/assets") && request.Path != "/health" && request.Path != "/alive")
-        {
-            context.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
+            return Results.NotFound().ExecuteAsync(context);
 
-        await next(context);
+        return next(context);
     });
 }
-app.UseDefaultFiles();
-app.UseStaticFiles();
+
+app.UseFileServer();
 app.MapGet("/client-config", () => new { hasApi });
 if (hasApi)
 {

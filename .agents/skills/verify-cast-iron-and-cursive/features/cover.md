@@ -8,7 +8,7 @@
 
 ## How to get to it (user POV)
 
-With `CookbookHost` configured, open the public root to read the invitation-only beta notice. Follow your original invitation on the cookbook host to join. The public notice has no sign-in or registration controls.
+With `CookbookHost` configured, open the public root to read the invitation-only beta notice. Follow your original invitation on the app host to join. The public notice has no sign-in or registration controls.
 
 Open the web root. Choose **View sample recipe** to read Skillet Cornbread. Close with the close button or Escape. Choose **How it works** to see the contribution and review steps or **FAQ** to read about joining and privacy. These actions should leave any invitation link intact. In a signed-in session choose the masthead logo and **Open cookbook** to return without signing out.
 

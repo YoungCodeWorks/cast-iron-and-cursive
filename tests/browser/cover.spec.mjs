@@ -44,9 +44,9 @@ test.afterEach(async () => {
 
 test('only the cookbook host serves the app and forwards requests', async ({ request }) => {
   const backend = await start(api, 'CastIronAndCursive.Web.dll')
-  const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', backend.origin, 'internal.example.com')
+  const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', backend.origin, 'app.example.com')
   const get = (host, path) => request.get(origin + path, { headers: { Host: host }, maxRedirects: 0 })
-  for (const host of ['example.com', 'other.example.com']) {
+  for (const host of ['example.com', 'internal.example.com', 'other.example.com']) {
     for (const path of ['/', '/index.html']) {
       expect(await (await get(host, path)).text()).toBe(await readFile(resolve(frontend, 'wwwroot/beta.html'), 'utf8'))
     }
@@ -54,8 +54,9 @@ test('only the cookbook host serves the app and forwards requests', async ({ req
       expect((await get(host, path)).status()).toBe(404)
     }
     expect(await (await get(host, '/health')).text()).toBe('Healthy')
+    expect(await (await get(host, '/alive')).text()).toBe('Healthy')
   }
-  const host = 'Internal.Example.com:443'
+  const host = 'App.Example.com:443'
   const cover = await get(host, '/')
   expect(cover.headers()['x-robots-tag']).toContain('noindex')
   expect(await cover.text()).toBe(await readFile(resolve(frontend, 'wwwroot/index.html'), 'utf8'))
@@ -81,7 +82,7 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
     test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor })
 
     test('public beta notice works without a session or scripts', async ({ page }, info) => {
-      const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', '', 'internal.example.com')
+      const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', '', 'app.example.com')
       const requests = []
       page.on('request', request => requests.push(request.resourceType()))
       await page.goto(origin)
