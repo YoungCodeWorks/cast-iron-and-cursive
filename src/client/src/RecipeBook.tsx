@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, useRequest, type Collection, type Member, type Recipe } from './api'
-import rollingPin from './rolling-pin.svg'
+import { Illustration, peachCobbler } from './Artwork'
 
 type Page = keyof Collection | 'add'
 type Navigation = (next: Page, message?: string) => void
@@ -16,12 +16,17 @@ const statuses = {
 
 function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
   return (
-    <article>
-      <button className="plain" onClick={back}>Back to recipes</button>
-      <p className="section">{recipe.section}</p>
-      <h2>{recipe.title}</h2>
-      <p className="byline">Recipe by {recipe.author}</p>
-      <p>Submitted by {recipe.submitter}</p>
+    <article className="sheet">
+      <button className="plain back" onClick={back}><span aria-hidden="true">← </span>Back to recipes</button>
+      <div className="recipe-heading">
+        <div>
+          <p className="section">{recipe.section}</p>
+          <h2>{recipe.title}</h2>
+          {recipe.author && <p className="byline">Recipe by {recipe.author}</p>}
+          <p className="credit">Submitted by {recipe.submitter}</p>
+        </div>
+        <Illustration title={recipe.title} />
+      </div>
       {recipe.reason && <p className="slip">{recipe.reason}</p>}
       {(recipe.yield || recipe.timing || recipe.temperature) && <dl>
         {recipe.yield && <div><dt>Yield</dt><dd>{recipe.yield}</dd></div>}
@@ -63,20 +68,20 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
   }
 
   return (
-    <form onChange={onDirty} onSubmit={event => {
+    <form className="sheet" onChange={onDirty} onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget
       const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') as Decision | null
       if (action) run(() => write(form, action))
     }}>
       <h2>{reviewing ? 'Review recipe' : recipe ? 'Edit recipe' : 'Add recipe'}</h2>
-      <p>Submitted by {recipe?.submitter ?? member.name}</p>
+      <p className="credit">Submitted by {recipe?.submitter ?? member.name}</p>
       {!reviewing && <p className="hint">Fill in the title, ingredients and directions to submit, or save a draft at any time.</p>}
       {recipe?.reason && <div className="slip"><strong>Organizer’s note</strong><p>{recipe.reason}</p></div>}
       <fieldset disabled={busy}>
         {reviewing && <button type="submit" disabled hidden />}
         <div className="pair">
-          <label>Title<input name="title" required maxLength={200} defaultValue={recipe?.title} /></label>
+          <label>Title<textarea name="title" required rows={1} maxLength={200} defaultValue={recipe?.title} /></label>
           <label>Recipe by<input name="author" maxLength={200} defaultValue={recipe?.author ?? member.name} /></label>
         </div>
         <div className="pair">
@@ -115,14 +120,73 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
   )
 }
 
-export function RecipeBook({ page, member, navigate, onDirty }: BookProps) {
+function RecipeIndex({ rows, mine, open, selected }: {
+  rows: Recipe[]
+  mine: boolean
+  open: (recipe?: Recipe) => void
+  selected?: Recipe
+}) {
+  const [section, setSection] = useState<string | null>(null)
+  if (selected) return <RecipePage recipe={selected} back={() => open()} />
+  const sections = [...new Set(rows.map(r => r.section))].sort((a, b) => a.localeCompare(b))
+  const featured = rows.find(r => peachCobbler.test(r.title))
+  const visible = section === null ? rows : rows.filter(r => r.section === section)
+  return <>
+    {!mine && <section className="feature framed">
+      <div>
+        <p className="byline">From our kitchen <span aria-hidden="true">♡</span></p>
+        <h2>{featured?.title ?? 'Recipes worth passing down'}</h2>
+        {featured && <button onClick={() => open(featured)}>View recipe <span aria-hidden="true">→</span></button>}
+      </div>
+      <Illustration />
+    </section>}
+    <div className="index-heading">
+      <h2>{mine ? 'My recipes' : 'Cookbook'}</h2>
+      {!mine && sections.length > 1 && <div className="sections" role="group" aria-label="Recipe sections">
+        <button aria-pressed={section === null} onClick={() => setSection(null)}>All</button>
+        {sections.map(value =>
+          <button key={value} aria-pressed={section === value} onClick={() => setSection(value)}>{value || 'Unfiled'}</button>
+        )}
+      </div>}
+    </div>
+    {rows.length === 0 ? (
+      <div className="sheet empty">
+        <Illustration title="" />
+        <p className="byline">Every cookbook starts with one recipe.</p>
+        <p>{mine ? 'Save a draft or send a recipe for review.' : 'Approved recipes will appear here.'}</p>
+      </div>
+    ) : (
+      <div className="cards">
+        {visible.map(recipe => (
+          <button key={recipe.id} aria-label={recipe.title || 'Untitled recipe'} onClick={() => open(recipe)}>
+            <Illustration title={recipe.title} />
+            <span className="section">{recipe.section || 'Unfiled'}</span>
+            <strong>{recipe.title || 'Untitled recipe'}</strong>
+            <span className="byline">By {recipe.author || recipe.submitter}</span>
+            {mine && <span className="stamp">{statuses[recipe.status]}</span>}
+          </button>
+        ))}
+      </div>
+    )}
+  </>
+}
+
+export function RecipeBook({ page, member, navigate, onDirty, onPending }: BookProps & { onPending: (count: number) => void }) {
   const [book, setBook] = useState<Collection>()
   const [selected, setSelected] = useState<Recipe>()
   const { run, error } = useRequest()
 
   useEffect(() => {
-    if (page !== 'add') run(async () => setBook(await api<Collection>('/api/recipes')))
-  }, [page])
+    let active = true
+    if (page !== 'add') run(async () => {
+      const collection = await api<Collection>('/api/recipes')
+      if (active) {
+        setBook(collection)
+        onPending(collection.pending.length)
+      }
+    })
+    return () => { active = false }
+  }, [page, onPending])
 
   const props = { member, navigate, onDirty }
   if (page === 'add') return <Editor {...props} />
@@ -131,7 +195,7 @@ export function RecipeBook({ page, member, navigate, onDirty }: BookProps) {
   const rows = book[page]
 
   if (page === 'pending') {
-    if (!rows.length) return <h2>Nothing to review</h2>
+    if (!rows.length) return <h2 className="sheet empty">Nothing to review</h2>
     return <>
       <p className="section">{rows.length} pending</p>
       {rows.length > 1 && <details>
@@ -142,33 +206,11 @@ export function RecipeBook({ page, member, navigate, onDirty }: BookProps) {
     </>
   }
 
-  if (selected) {
-    if (page === 'mine' && selected.status !== 'pending' && selected.status !== 'archived')
-      return <Editor {...props} recipe={selected} />
-    return <RecipePage recipe={selected} back={() => setSelected(undefined)} />
+  function select(recipe?: Recipe) {
+    setSelected(recipe)
+    window.scrollTo(0, 0)
   }
-  return (
-    <>
-      <h2>{page === 'mine' ? 'My recipes' : 'Cookbook'}</h2>
-      {rows.length === 0 ? (
-        <div className="empty">
-          <img src={rollingPin} width="210" height="92" alt="" />
-          <p className="byline">Every cookbook starts with one recipe.</p>
-          <p>{page === 'mine' ? 'Save a draft or send a recipe for review.' : 'Approved recipes will appear here.'}</p>
-        </div>
-      ) : (
-        <div className="cards">
-          {rows.map(recipe => (
-            <button key={recipe.id} aria-label={recipe.title || 'Untitled recipe'}
-              onClick={() => { setSelected(recipe); window.scrollTo(0, 0) }}>
-              <span className="section">{recipe.section || 'Unfiled'}</span>
-              <strong>{recipe.title || 'Untitled recipe'}</strong>
-              <span>By {recipe.author || recipe.submitter}</span>
-              {page === 'mine' && <span className="stamp">{statuses[recipe.status]}</span>}
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  )
+  if (selected && page === 'mine' && selected.status !== 'pending' && selected.status !== 'archived')
+    return <Editor {...props} recipe={selected} />
+  return <RecipeIndex rows={rows} mine={page === 'mine'} selected={selected} open={select} />
 }

@@ -13,8 +13,8 @@ Open the root URL of the web application. The cover should appear immediately wi
 
 Run `npm --prefix tests/browser test` at the repository root. In each device profile the harness navigates to `/`, then reloads. Check for the main landmark, the level-one heading “Cast Iron & Cursive”, “Family cookbook” and “Recipes worth passing down”. Both navigations must return 200 with no page errors or horizontal overflow.
 
-In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml`, and examine `navigate.png` and `reload.png`. Confirm the rolling pin is visible above the title and the lettering fits inside the card.
+In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml`, and examine `navigate.png` and `reload.png`. Check the skillet with a cursive C, the live title, the cobbler illustration and the handwritten caption inside the taped card. In a signed-in session, select the masthead logo and **Open cookbook** to return without signing out.
 
 ## Gotchas
 
-The rolling pin is decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. A standalone publish can show this screen without PostgreSQL. Use the Aspire test for the database check.
+Both illustrations are decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. A standalone publish can show this screen without PostgreSQL. Use the Aspire test for the database check.

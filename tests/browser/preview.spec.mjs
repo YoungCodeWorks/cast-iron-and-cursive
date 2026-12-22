@@ -1,0 +1,70 @@
+import { chromium, devices, expect, test, webkit } from '@playwright/test'
+
+const origin = process.env.CAST_IRON_AND_CURSIVE_ORIGIN
+const cobbler = 'Summer Peach Cobbler'
+
+for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 5'], [webkit, 'iPhone 13']]) {
+  test(device + ' local recipe box', async ({}, info) => {
+    const browser = await engine.launch()
+    const page = await browser.newPage(devices[device])
+    const button = name => page.getByRole('button', { name, exact: true })
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+
+    async function capture(view) {
+      await page.evaluate(() => document.fonts.ready)
+      await page.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: info.outputPath(view + '.png'), fullPage: true, scale: 'css' })
+    }
+
+    try {
+      await page.goto(origin)
+      await expect(button('Enter as organizer')).toBeVisible()
+      await capture('cover')
+      await page.keyboard.press('Tab')
+      await expect(button('Enter as organizer')).toBeFocused()
+      await expect(button('Enter as organizer')).toHaveCSS('outline-style', 'solid')
+      await page.keyboard.press('Enter')
+      await expect(button(cobbler)).toBeVisible()
+      await page.reload()
+      await expect(button(cobbler)).toBeVisible()
+      await capture('cookbook')
+      await button('Breads').click()
+      await expect(button('Skillet Cornbread')).toBeVisible()
+      await expect(button(cobbler)).toHaveCount(0)
+      await button('Skillet Cornbread').click()
+      await button('Back to recipes').click()
+      await expect(button('Breads')).toHaveAttribute('aria-pressed', 'true')
+      await button('All').click()
+      if (device === 'Desktop Chrome') {
+        await page.evaluate(() => { document.documentElement.style.zoom = '200%' })
+        await capture('zoom-cookbook')
+        const account = await page.getByRole('button', { name: /Account for/ }).boundingBox()
+        const nav = await page.getByRole('navigation').boundingBox()
+        expect(account.y + account.height).toBeLessThanOrEqual(nav.y)
+        await page.evaluate(() => { document.documentElement.style.zoom = '' })
+        await page.setViewportSize({ width: 320, height: 640 })
+        await capture('narrow-cookbook')
+        await page.setViewportSize(devices[device].viewport)
+      }
+      await button('View recipe').click()
+      await expect(page.getByText('Recipe by Nell')).toBeVisible()
+      await expect(page.getByText('Submitted by Sam')).toBeVisible()
+      await expect(page.getByText(/¾ cup milk/)).toBeVisible()
+      await capture('cobbler')
+      await button('Review').click()
+      await expect(page.getByLabel('Ingredients')).toHaveValue(/1 1\/2 cups cold water/)
+      await page.getByRole('button', { name: /Account for/ }).click()
+      await button('Sign out').click()
+      await button('Enter as contributor').click()
+      await button('My recipes').click()
+      await expect(button('Honey Peach Lemonade')).toContainText('Pending')
+      await expect(button('Review')).toHaveCount(0)
+      await expect(button('Members')).toHaveCount(0)
+      expect(errors).toEqual([])
+    } finally {
+      await browser.close()
+    }
+  })
+}

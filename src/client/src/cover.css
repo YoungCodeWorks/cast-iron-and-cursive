@@ -1,68 +1,133 @@
 :root {
-  color: #872d26;
-  background-color: #f3e8d2;
+  --ink: #352217;
+  --brick: #943721;
+  --blue: #254c66;
+  --paper: #fffbef;
+  --line: #d7c6ac;
+  --shadow: 0 1px 2px #452f161c, 0 5px 12px #5d3a1412;
+  --title: Fraunces, Georgia, serif;
+  --script: 500 1.65rem/1.12 Caveat, cursive;
+  background-color: #f6ebd6;
   background-image:
-    linear-gradient(90deg, #a8744610 1px, transparent 1px),
-    linear-gradient(#a8744610 1px, transparent 1px);
-  background-size: 22px 22px;
+    linear-gradient(90deg, #895a2310 1px, transparent 1px),
+    linear-gradient(#895a2310 1px, transparent 1px);
+  background-size: 23px 23px;
+  color: var(--ink);
+  font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+  overflow-wrap: anywhere;
 }
 
-body { margin: 0 }
-
-.entry {
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body, h1, h2, h3 { margin: 0 }
+h1, h2, h3, .cards strong {
+  font: 600 2rem/1.1 var(--title);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+h2 { font-size: clamp(1.9rem, 4vw, 2.65rem) }
+h3 { font-size: 1.45rem; margin-block: 1.6rem .65rem }
+button, a, input, textarea { font: inherit }
+button, a {
+  color: var(--brick);
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  text-underline-offset: .22em;
+}
+button, a.primary {
+  font-size: .95rem;
+  line-height: 1.3;
+  padding: .6rem 1rem;
+  border-radius: 6px;
+  border: 1px solid #a77359;
+  background: var(--paper);
+  text-decoration: none;
+}
+a { display: inline-flex; align-items: center; justify-content: center }
+button:hover { background: #f7ead7 }
+button:disabled { cursor: default; opacity: .65 }
+.primary, a.primary {
+  color: #fffdf5;
+  background: var(--brick);
+  border-color: transparent;
+  box-shadow: 0 2px 2px #4822121a;
+}
+.primary:hover, a.primary:hover { background: #702610 }
+.plain, nav button, .sections button, .masthead h1 button {
+  border: none;
+  background: transparent;
+  padding: .5rem .2rem;
+}
+.plain:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid #165883; outline-offset: 3px }
+[role=alert], [role=status] {
+  padding: .8rem 1rem;
+  background: #e4eeef;
+  color: var(--blue);
+  border-left: 3px solid currentColor;
+}
+[role=alert] { background: #ffe5df; color: #872d26 }
+.edition, .section, .stamp, dt {
   margin: 0;
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
+  font: 700 .78rem/1.4 ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--brick);
 }
-
-.cover {
+.amp { color: var(--brick) }
+.illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  filter: contrast(1.045);
+}
+.framed, .sheet, .cards button {
   position: relative;
-  margin-block: 3rem;
-  width: min(88vw, 45rem);
-  padding-block: clamp(3.5rem, 8vw, 5rem);
-  text-align: center;
-  background: #fffaf0;
-  outline: 3px double #ad554b;
-  outline-offset: -13px;
-  box-shadow: 1px 2px 4px #55351424, 3px 12px 26px #55351417;
+  background: var(--paper);
+  border: 1px solid #ddcaae;
+  border-radius: 4px;
+  box-shadow: var(--shadow);
 }
-
-.cover::before {
+.framed { outline: 4px double #ae563c; outline-offset: -11px }
+.framed::before {
   content: '';
   position: absolute;
-  inset: -1rem 32% auto;
-  height: 2.4rem;
-  transform: rotate(-4deg);
+  left: 50%;
+  top: -.75rem;
+  width: clamp(6rem, 24%, 9rem);
+  height: 1.9rem;
+  transform: translateX(-50%) rotate(-4deg);
   background:
-    repeating-linear-gradient(90deg, #31597842 0 10px, transparent 10px 20px),
-    repeating-linear-gradient(#31597842 0 10px, transparent 10px 20px),
-    #f6f1e1e8;
+    repeating-linear-gradient(90deg, #35678247 0 10px, transparent 10px 20px),
+    repeating-linear-gradient(#35678247 0 10px, transparent 10px 20px),
+    #fffff5d9;
+  pointer-events: none;
 }
-
-.edition {
-  margin: 0;
-  font: bold 0.8rem/1.4 ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
+.entry { min-height: 100svh; display: grid; place-items: center; padding: 2rem 4vw }
+.cover {
+  width: min(100%, 35rem);
+  text-align: center;
+  padding: 2.25rem clamp(1.3rem, 5vw, 3rem);
 }
-
-.cover img {
-  width: min(54%, 17.5rem);
-  height: auto;
-  margin-top: 1.75rem;
-}
-
 .cover h1 {
-  margin: 0 6%;
-  font: 600 min(13.5vw, 4.25rem)/1.08 Fraunces, Georgia, serif;
-  text-wrap: balance;
-  letter-spacing: -0.055em;
+  margin: .6rem auto 0;
+  font-size: clamp(2.25rem, 11vw, 4rem);
+  line-height: 1;
+  letter-spacing: -.05em;
 }
-
-.note {
-  color: #224561;
-  margin: 0.9rem 1rem 0;
-  transform: rotate(-2deg);
-  font: 500 min(7vw, 2.45rem)/1.15 Caveat, cursive;
+.cover .skillet { display: block; margin: 0 auto .6rem; width: 4.5rem; height: auto }
+.cover .illustration { max-width: 19rem; margin: .65rem auto }
+.note, .byline { font: var(--script); color: var(--blue); margin: .5rem 0 }
+.note { font-size: clamp(1.4rem, 6vw, 1.9rem); transform: rotate(-2deg) }
+.welcome { border-top: 1px solid var(--line); margin-top: 1.3rem; padding-top: 1rem }
+.welcome p { margin: .55rem 0 .9rem }
+.welcome > :last-child { margin-bottom: 0 }
+.welcome > button + :is(a, button) { margin-inline: .75rem }
+.preview-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem }
+.preview-actions button { flex: 1 1 12rem }
+@media (max-height: 48rem) {
+  .cover:has(.welcome) .illustration { max-width: 14rem }
+  .cover:has(.welcome) h1 { font-size: clamp(2rem, 9vw, 3rem) }
 }

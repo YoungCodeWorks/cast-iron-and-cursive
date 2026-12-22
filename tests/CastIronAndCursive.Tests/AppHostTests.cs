@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -16,30 +15,8 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
     }
 
     [BrowserFact]
-    public async Task RelativesCanPublishFromMobileBrowsers()
-    {
-        var start = new ProcessStartInfo("node")
-        {
-            WorkingDirectory = Path.GetFullPath("../../../../browser", AppContext.BaseDirectory),
-            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-            ArgumentList = { "node_modules/@playwright/test/cli.js", "test", "family.spec.mjs",
-                "--workers=1", "--output=../../artifacts/family" },
-            Environment = { ["CAST_IRON_AND_CURSIVE_ORIGIN"] = fixture.Web.AbsoluteUri, ["CAST_IRON_AND_CURSIVE_PROVIDER"] = fixture.Provider }
-        };
-        using var browser = Process.Start(start)!;
-        var log = browser.StandardOutput.ReadToEndAsync();
-        var errors = browser.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-        try
-        {
-            await browser.WaitForExitAsync(timeout.Token);
-        }
-        finally
-        {
-            if (!browser.HasExited) browser.Kill(entireProcessTree: true);
-        }
-        Assert.True(browser.ExitCode == 0, await log + await errors);
-    }
+    public Task RelativesCanPublishFromMobileBrowsers() =>
+        BrowserChecks.RunAsync("family", fixture.Web, fixture.Provider);
 
     [Fact]
     public async Task CookbookCoverIsServedWhenPostgresIsReady()

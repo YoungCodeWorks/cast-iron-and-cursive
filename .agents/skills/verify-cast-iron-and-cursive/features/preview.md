@@ -7,11 +7,11 @@
 
 ## How to get to it (user POV)
 
-With no Google or owner credentials, launch Aspire and open **web** on localhost. Choose **Enter as organizer**. Check the local preview label, both published recipes and the **Review** queue. Open Honey Peach Lemonade and check that the water amount reads “1 1/2 cups”. Sign out, then **Enter as contributor**. Open **My recipes** and find the same pending drink. **Review** and **Members** should be absent.
+With no Google or owner credentials, launch Aspire and open **web** on localhost. Choose **Enter as organizer**. Check the local preview label and three published recipes. Select **Breads** and confirm the list shows Skillet Cornbread. Select **All**, then **View recipe** on Summer Peach Cobbler. Check that Nell and Sam have separate credits. In **Review**, check that Honey Peach Lemonade has “1 1/2 cups” of water. Select the account initials, sign out, then **Enter as contributor**. Open **My recipes** and find the same pending drink. **Review** and **Members** should be absent.
 
 ## Driving it with Playwright
 
-Use button roles and the labels above against the web endpoint from Aspire. Check that reload retains the selected profile and sign-out restores both choices. Verify the cover and navigation fit a phone viewport. The standard .NET suite tests both roles, isolation, logout, production and Google configuration through HTTP. The standalone Playwright checks reject preview login.
+Run the browser-enabled .NET suite. It launches `tests/browser/preview.spec.mjs` against the development fixture. Inspect `artifacts/preview/` on all three layouts. Check that reload retains the selected profile and sign-out restores both choices. Verify the cover and navigation fit a phone viewport. The standard .NET suite tests both roles, isolation, logout, production and Google configuration through HTTP. The standalone Playwright checks reject preview login.
 
 ## Gotchas
 

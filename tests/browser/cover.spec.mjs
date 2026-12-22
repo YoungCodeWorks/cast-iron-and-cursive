@@ -67,6 +67,8 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
         await expect(main.getByRole('heading', { level: 1, name: 'Cast Iron & Cursive', exact: true })).toBeVisible()
         await expect(main.getByText('Family cookbook', { exact: true })).toBeVisible()
         await expect(main.getByText('Recipes worth passing down', { exact: true })).toBeVisible()
+        await expect(main.locator('img')).toHaveCount(2)
+        await main.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
         await page.evaluate(() => document.fonts.ready)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
