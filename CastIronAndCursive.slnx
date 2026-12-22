@@ -1,6 +1,9 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/CastIronAndCursive.AppHost/CastIronAndCursive.AppHost.csproj" />
+    <Project Path="src/CastIronAndCursive.Family/CastIronAndCursive.Family.csproj" />
+    <Project Path="src/CastIronAndCursive.Frontend/CastIronAndCursive.Frontend.csproj" />
+    <Project Path="src/CastIronAndCursive.Recipes/CastIronAndCursive.Recipes.csproj" />
     <Project Path="src/CastIronAndCursive.ServiceDefaults/CastIronAndCursive.ServiceDefaults.csproj" />
     <Project Path="src/CastIronAndCursive.Web/CastIronAndCursive.Web.csproj" />
   </Folder>

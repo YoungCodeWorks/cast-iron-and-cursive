@@ -6,34 +6,51 @@ import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { devices, expect, test } from '@playwright/test'
 
-const publish = resolve(import.meta.dirname, '../../artifacts/publish')
-let server
-let origin
+const frontend = resolve(import.meta.dirname, '../../artifacts/frontend')
+const api = resolve(import.meta.dirname, '../../artifacts/api')
+const servers = []
 
-test.beforeAll(async () => {
-  server = spawn('dotnet', [
-    'CastIronAndCursive.Web.dll',
+async function start(cwd, assembly, apiOrigin = '') {
+  const server = spawn('dotnet', [
+    assembly,
     '--urls=http://127.0.0.1:0',
     '--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information',
-  ], { cwd: publish, stdio: ['ignore', 'pipe', 'inherit'] })
+    '--ConnectionStrings:cookbook=',
+    '--ApiOrigin=' + apiOrigin,
+  ], { cwd, stdio: ['ignore', 'pipe', 'inherit'] })
+  servers.push(server)
 
   const output = createInterface({ input: server.stdout })
-  origin = await new Promise((resolve, reject) => {
+  const origin = await new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.once('exit', code => reject(new Error(`Web exited during startup (${code})`)))
+    server.once('exit', code => reject(new Error(`${assembly} exited during startup (${code})`)))
     output.on('line', line => {
       const match = line.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/)
       if (match) resolve(match[1])
     })
   })
-})
+  return { origin, pid: server.pid }
+}
 
-test.afterAll(async () => {
-  if (server?.pid && server.exitCode === null && server.signalCode === null) {
+test.afterEach(async () => {
+  for (const server of servers.splice(0).reverse()) {
+    if (!server.pid || server.exitCode !== null || server.signalCode !== null) continue
     const exited = once(server, 'exit')
     server.kill()
     await exited
   }
+})
+
+test('the frontend proxies session requests to an independently published API', async ({ page, request }) => {
+  const backend = await start(api, 'CastIronAndCursive.Web.dll')
+  expect((await request.get(`${backend.origin}/`)).status()).toBe(404)
+  expect(await (await request.get(`${backend.origin}/health`)).text()).toBe('Healthy')
+  const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', backend.origin)
+  const session = page.waitForResponse(`${origin}/api/me`)
+  await page.goto(origin)
+  expect(await (await session).json()).toEqual({ member: null, familyName: null, googleEnabled: false, preview: false })
+  expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Cast-Iron-Cursive': '1' } })).status()).toBe(404)
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel 5']]) {
@@ -42,13 +59,13 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
     test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor })
 
     test('the published cookbook cover survives reload', async ({ page, request }, info) => {
+      const { origin, pid } = await start(frontend, 'CastIronAndCursive.Frontend.dll')
       const health = await request.get(`${origin}/health`)
       expect(health.status()).toBe(200)
       expect(await health.text()).toBe('Healthy')
-      expect((await (await request.get(`${origin}/api/me`)).json()).preview).toBe(false)
-      expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Cast-Iron-Cursive': '1' } })).status()).toBe(404)
+      expect((await request.get(`${origin}/api/me`)).status()).toBe(404)
 
-      const index = await readFile(resolve(publish, 'wwwroot/index.html'), 'utf8')
+      const index = await readFile(resolve(frontend, 'wwwroot/index.html'), 'utf8')
       const errors = []
       const navigation = []
       page.on('pageerror', error => errors.push(error.message))
@@ -80,7 +97,7 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
       }
 
       await writeFile(info.outputPath('navigation.json'), JSON.stringify({
-        device, viewport: page.viewportSize(), pid: server.pid, health: await health.text(),
+        device, viewport: page.viewportSize(), pid, health: await health.text(),
         indexSha256: createHash('sha256').update(index).digest('hex'), navigation,
       }, null, 2))
       expect(errors).toEqual([])

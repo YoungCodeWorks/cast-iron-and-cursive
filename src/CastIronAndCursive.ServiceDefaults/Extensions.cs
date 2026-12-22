@@ -17,10 +17,12 @@ public static class Extensions
         var telemetry = builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation().AddRuntimeInstrumentation())
-            .WithTracing(traces => traces.AddHttpClientInstrumentation()
+            .WithTracing(traces => traces.AddHttpClientInstrumentation(options =>
+                options.FilterHttpRequestMessage = request =>
+                    !string.Equals(request.RequestUri?.AbsolutePath.TrimEnd('/'), "/signin-google", StringComparison.OrdinalIgnoreCase))
                 .AddAspNetCoreInstrumentation(options => options.Filter = context =>
                     context.Request.Path != "/health" && context.Request.Path != "/alive"
-                    && context.Request.Path != "/signin-google"));
+                    && !context.Request.Path.StartsWithSegments("/signin-google")));
 
         if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {

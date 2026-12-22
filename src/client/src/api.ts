@@ -1,37 +1,30 @@
 import { useState } from 'react'
+import type { components } from './contract'
 
-export type Member = {
-  id: string
-  familyId: string
-  name: string
-  role: 'owner' | 'organizer' | 'contributor'
-  linked: boolean
-  canReview: boolean
+type Schemas = components['schemas']
+export type Member = Schemas['Member']
+export type Session = Schemas['SessionResponse']
+export type Invitation = Schemas['Invitation']
+export type Recipe = Schemas['Recipe']
+export type RecipeChange = Schemas['RecipeChange']
+export type Collection = Schemas['RecipeCollection']
+
+export const api = {
+  config: () => request<{ hasApi: boolean }>('/client-config'),
+  session: () => request<Session>('/api/me'),
+  preview: (role: 'organizer' | 'contributor') => request('/api/preview/' + role, 'POST'),
+  logout: () => request('/api/logout', 'POST'),
+  accept: (body: Schemas['AcceptRequest']) => request<Member>('/api/accept', 'POST', body),
+  members: () => request<Member[]>('/api/members'),
+  invite: (body: Schemas['InviteRequest']) => request<Invitation>('/api/invites', 'POST', body),
+  replace: (id: string) => request<Invitation>('/api/members/' + id + '/invite', 'POST'),
+  revoke: (id: string) => request('/api/members/' + id + '/invite', 'DELETE'),
+  recipes: () => request<Collection>('/api/recipes'),
+  change: (id: string, body: RecipeChange) => request<Recipe>('/api/recipes/' + id, 'PUT', body),
 }
 
-export type Session = { member: Member | null; familyName: string | null; googleEnabled: boolean; preview: boolean }
-
-export type Recipe = {
-  id: string
-  version: number
-  status: 'draft' | 'pending' | 'approved' | 'returned' | 'archived'
-  reason: string | null
-  submitter: string
-  title: string
-  author: string
-  ingredients: string
-  directions: string
-  section: string
-  yield: string
-  timing: string
-  temperature: string
-  story: string
-}
-
-export type Collection = { published: Recipe[]; mine: Recipe[]; pending: Recipe[] }
-
-export function api<T = void>(url: string, method?: string, body?: object): Promise<T>
-export async function api(url: string, method = 'GET', body?: object): Promise<unknown> {
+function request<T = void>(url: string, method?: string, body?: object): Promise<T>
+async function request(url: string, method = 'GET', body?: object): Promise<unknown> {
   const response = await fetch(url, {
     method,
     cache: 'no-store',

@@ -22,7 +22,11 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - run: dotnet tool restore
+      - run: dotnet build src/CastIronAndCursive.Web
+      - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Web --no-build
       - run: npm ci --prefix src/client
+      - run: npm --prefix src/client run contract -- --check
       - run: dotnet build CastIronAndCursive.slnx
       - run: npm ci --prefix tests/browser
       - run: npx playwright install --with-deps chromium webkit --only-shell

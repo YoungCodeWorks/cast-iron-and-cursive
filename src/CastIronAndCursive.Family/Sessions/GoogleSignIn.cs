@@ -1,24 +1,64 @@
+using System.Data;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace CastIronAndCursive.Web;
+namespace CastIronAndCursive.Family;
 
-public static partial class FamilyAccess
+internal static class GoogleSignIn
 {
+    private const string ChallengePath = "/auth/google";
+    private const string CallbackPath = "/signin-google";
     private const string FailurePath = "/?auth=failed";
 
-    private static bool GoogleEnabled(IConfiguration configuration) =>
+    public static void Map(WebApplication app) =>
+        app.MapGet(ChallengePath, BeginGoogleAsync)
+            .WithTags("Family")
+            .WithName("BeginGoogleSignIn")
+            .Produces(302);
+
+    public static void Configure(AuthenticationBuilder auth, WebApplicationBuilder builder)
+    {
+        if (Enabled(builder.Configuration))
+            auth.AddGoogle(options => ConfigureGoogle(options, builder));
+    }
+
+    public static bool Enabled(IConfiguration configuration) =>
         !string.IsNullOrWhiteSpace(configuration["Authentication:Google:ClientId"]) &&
         !string.IsNullOrWhiteSpace(configuration["Authentication:Google:ClientSecret"]);
+
+    public static void UsePublicOrigin(WebApplication app)
+    {
+        var value = app.Configuration["Authentication:Google:PublicOrigin"];
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var origin) || origin.Scheme != Uri.UriSchemeHttps ||
+            origin.UserInfo.Length > 0 || !string.Equals(value.TrimEnd('/'), origin.GetLeftPart(UriPartial.Authority),
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Authentication:Google:PublicOrigin requires an HTTPS origin.");
+
+        var host = HostString.FromUriComponent(origin);
+        app.Use((context, next) =>
+        {
+            var request = context.Request;
+            if (request.Path.StartsWithSegments(ChallengePath) || request.Path == CallbackPath)
+            {
+                request.Scheme = origin.Scheme;
+                request.Host = host;
+            }
+            return next(context);
+        });
+    }
 
     private static void ConfigureGoogle(GoogleOptions options, WebApplicationBuilder builder)
     {
         var settings = builder.Configuration.GetSection("Authentication:Google");
         options.ClientId = settings["ClientId"]!;
         options.ClientSecret = settings["ClientSecret"]!;
+        options.CallbackPath = CallbackPath;
         options.UsePkce = true;
 
         if (builder.Environment.IsDevelopment())
@@ -64,12 +104,12 @@ public static partial class FamilyAccess
     }
 
     private static async Task<IResult> BeginGoogleAsync(
-        HttpContext context, NpgsqlDataSource db, IConfiguration config, CancellationToken token)
+        HttpContext context, CurrentMember current, IConfiguration config, CancellationToken token)
     {
-        if (!GoogleEnabled(config))
+        if (!Enabled(config))
             return Results.Redirect(FailurePath);
 
-        var session = await ReadSessionAsync(context, db, token);
+        var session = await current.ReadSessionAsync(context, token);
         var properties = new AuthenticationProperties { RedirectUri = "/" };
         if (session is not null)
             properties.Items["linkSession"] = session.Version.ToString();
@@ -87,9 +127,10 @@ public static partial class FamilyAccess
             return false;
 
         var context = ticket.HttpContext;
-        var db = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
+        var db = context.RequestServices.GetRequiredService<DbContext>();
         var token = context.RequestAborted;
-        var session = await ReadSessionAsync(context, db, token);
+        var current = context.RequestServices.GetRequiredService<CurrentMember>();
+        var session = await current.ReadSessionAsync(context, token);
         ticket.Properties!.Items.TryGetValue("linkSession", out var challengeSession);
         if (challengeSession != session?.Version.ToString())
             return false;
@@ -104,65 +145,73 @@ public static partial class FamilyAccess
             await BootstrapAsync(db, config["Family:Name"], name, subject, token);
         }
 
-        await using var cmd = db.CreateCommand("""
-            SELECT id, family_id, session_version FROM members WHERE google_subject = $1
-            """);
-        cmd.Parameters.AddWithValue(subject);
-        await using var row = await cmd.ExecuteReaderAsync(token);
-        if (!await row.ReadAsync(token) || (session is not null && row.GetGuid(0) != session.Member.Id))
+        var member = await db.Set<MemberRow>()
+            .Where(m => m.GoogleSubject == subject)
+            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion })
+            .SingleOrDefaultAsync(token);
+        if (member is null || (session is not null && member.Id != session.Member.Id))
             return false;
 
-        await SignInAsync(context, row.GetGuid(0), row.GetGuid(1), row.GetGuid(2), subject);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, subject);
         return true;
     }
 
     private static async Task<bool> LinkAsync(
-        HttpContext context, NpgsqlDataSource db, Session session, string subject, CancellationToken token)
+        HttpContext context, DbContext db, Session session, string subject, CancellationToken token)
     {
-        await using var cmd = db.CreateCommand("""
-            UPDATE members SET google_subject = $1, session_version = gen_random_uuid()
-            WHERE id = $2 AND family_id = $3 AND session_version = $4
-                AND google_subject IS NULL AND role = 'contributor'
-            RETURNING session_version
-            """);
-        cmd.Parameters.AddWithValue(subject);
-        cmd.Parameters.AddWithValue(session.Member.Id);
-        cmd.Parameters.AddWithValue(session.Member.FamilyId);
-        cmd.Parameters.AddWithValue(session.Version);
+        var member = session.Member;
+        var version = Guid.NewGuid();
         try
         {
-            if (await cmd.ExecuteScalarAsync(token) is not Guid version)
+            var linked = await db.Set<MemberRow>()
+                .Where(m => m.Id == member.Id && m.FamilyId == member.FamilyId && m.SessionVersion == session.Version
+                    && m.GoogleSubject == null && m.Role == "contributor")
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.GoogleSubject, subject)
+                    .SetProperty(m => m.SessionVersion, version), token);
+            if (linked != 1)
                 return false;
-            await SignInAsync(context, session.Member.Id, session.Member.FamilyId, version, subject);
-            return true;
         }
         catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             return false;
         }
+
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, subject);
+        return true;
     }
 
     private static async Task BootstrapAsync(
-        NpgsqlDataSource db, string? family, string? name, string subject, CancellationToken token)
+        DbContext db, string? family, string? name, string subject, CancellationToken token)
     {
-        await using var connection = await db.OpenConnectionAsync(token);
-        await using var transaction = await connection.BeginTransactionAsync(token);
-        await using var gate = new NpgsqlCommand("LOCK TABLE families IN SHARE ROW EXCLUSIVE MODE", connection, transaction);
-        await gate.ExecuteNonQueryAsync(token);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+            if (await FamilyModule.HasFamiliesAsync(db, token))
+                return;
 
-        await using var cmd = new NpgsqlCommand("""
-            WITH first_family AS (
-                INSERT INTO families (name)
-                SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM families)
-                RETURNING id
-            )
-            INSERT INTO members (family_id, name, role, google_subject)
-            SELECT id, $2, 'owner', $3 FROM first_family
-            """, connection, transaction);
-        cmd.Parameters.AddWithValue(string.IsNullOrWhiteSpace(family) ? "Our Family" : family.Trim());
-        cmd.Parameters.AddWithValue(name is { Length: > 0 and <= 200 } ? name : "Organizer");
-        cmd.Parameters.AddWithValue(subject);
-        await cmd.ExecuteNonQueryAsync(token);
-        await transaction.CommitAsync(token);
+            var book = new FamilyRow
+            {
+                Id = Guid.NewGuid(),
+                Name = string.IsNullOrWhiteSpace(family) ? "Our Family" : family.Trim()
+            };
+            db.Add(book);
+            db.Add(new MemberRow
+            {
+                FamilyId = book.Id,
+                Name = name is { Length: > 0 and <= 200 } ? name : "Organizer",
+                Role = "owner",
+                GoogleSubject = subject
+            });
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+        }
+        catch (Exception error) when (error.GetBaseException() is PostgresException
+            { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            if (!await FamilyModule.HasFamiliesAsync(db, token))
+                throw;
+        }
     }
 }

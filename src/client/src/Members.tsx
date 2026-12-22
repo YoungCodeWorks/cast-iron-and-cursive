@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, useRequest, type Member } from './api'
-
-type Invitation = { token: string; memberId: string }
+import { api, useRequest, type Invitation, type Member } from './api'
 
 export function Members({ preview }: { preview: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
@@ -13,7 +11,7 @@ export function Members({ preview }: { preview: boolean }) {
   const recipient = members.find(member => member.id === invitation?.memberId)
 
   async function refresh() {
-    setMembers(await api<Member[]>('/api/members'))
+    setMembers(await api.members())
   }
 
   useEffect(() => { run(refresh) }, [])
@@ -22,8 +20,8 @@ export function Members({ preview }: { preview: boolean }) {
     setMessage('')
     setInvitation(undefined)
     const result = member
-      ? await api<Invitation>('/api/members/' + member.id + '/invite', 'POST')
-      : await api<Invitation>('/api/invites', 'POST', { name })
+      ? await api.replace(member.id)
+      : await api.invite({ name })
     setInvitation(result)
     setName('')
     window.scrollTo(0, 0)
@@ -33,7 +31,7 @@ export function Members({ preview }: { preview: boolean }) {
   async function revoke(member: Member) {
     setInvitation(undefined)
     setMessage('')
-    await api('/api/members/' + member.id + '/invite', 'DELETE')
+    await api.revoke(member.id)
     setMessage('Invitation revoked for ' + member.name + '.')
     window.scrollTo(0, 0)
   }

@@ -1,3 +1,5 @@
+extern alias api;
+
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
@@ -5,16 +7,20 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 using Xunit;
+using CookbookDbContext = api::CastIronAndCursive.Web.CookbookDbContext;
 
 public sealed class CookbookFixture : IAsyncLifetime
 {
     private WebApplication? google;
     private DistributedApplication? app;
-    public NpgsqlDataSource Database { get; private set; } = null!;
+    private string cookbook = null!;
     public Uri Web { get; private set; } = null!;
+    public Uri Api { get; private set; } = null!;
+    public string EmptyDatabase { get; private set; } = null!;
+    public string ScriptDatabase { get; private set; } = null!;
     public string Provider => google!.Urls.Single();
 
     public async Task InitializeAsync()
@@ -23,25 +29,38 @@ public sealed class CookbookFixture : IAsyncLifetime
         var token = timeout.Token;
         google = await StartIdentityProvider(token);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
-        var web = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "web");
-        builder.CreateResourceBuilder(web)
-            .WithEnvironment("Authentication__Google__ClientId", "synthetic-client")
-            .WithEnvironment("Authentication__Google__ClientSecret", "synthetic-secret")
-            .WithEnvironment("Authentication__Google__TestOrigin", Provider)
-            .WithEnvironment("Family__OwnerEmail", "owner@example.test")
-            .WithEnvironment("Family__Name", "The Orchard Table");
+        builder.CreateResourceBuilder(builder.Resources.OfType<PostgresServerResource>().Single())
+            .AddDatabase("scripts");
+        foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>().Where(r => r.Name is "api" or "migrations"))
+            builder.CreateResourceBuilder(resource)
+                .WithEnvironment("Authentication__Google__ClientId", "synthetic-client")
+                .WithEnvironment("Authentication__Google__ClientSecret", "synthetic-secret")
+                .WithEnvironment("Authentication__Google__TestOrigin", Provider)
+                .WithEnvironment("Authentication__Google__PublicOrigin", "")
+                .WithEnvironment("Family__OwnerEmail", "owner@example.test")
+                .WithEnvironment("Family__Name", "The Orchard Table");
 
         app = await builder.BuildAsync(token);
         await app.StartAsync(token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("cookbook", token);
-        Database = NpgsqlDataSource.Create((await app.GetConnectionStringAsync("cookbook", token))!);
+        cookbook = (await app.GetConnectionStringAsync("cookbook", token))!;
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("api", token);
+        Api = app.GetEndpoint("api", "http");
+        EmptyDatabase = (await app.GetConnectionStringAsync("preview", token))!;
+        await app.ResourceNotifications.WaitForResourceHealthyAsync("scripts", token);
+        ScriptDatabase = (await app.GetConnectionStringAsync("scripts", token))!;
         await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
         Web = app.GetEndpoint("web", "http");
     }
 
+    internal CookbookDbContext OpenCookbook() => OpenDatabase(cookbook);
+
+    internal static CookbookDbContext OpenDatabase(string connectionString) =>
+        new(new DbContextOptionsBuilder<CookbookDbContext>().UseNpgsql(connectionString).Options);
+
     public HttpClient Session()
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = Web };
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = Api };
         client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         return client;
     }
@@ -53,7 +72,7 @@ public sealed class CookbookFixture : IAsyncLifetime
         Assert.Equal(Provider, redirect.GetLeftPart(UriPartial.Authority));
         using var consent = await client.GetAsync(QueryHelpers.AddQueryString(redirect.AbsoluteUri, "identity", subject));
         var callback = consent.Headers.Location!;
-        Assert.Equal(Web.Authority, callback.Authority);
+        Assert.Equal(Api.Authority, callback.Authority);
         using var finish = await client.GetAsync(callback);
         Assert.Equal(allowed ? "/" : "/?auth=failed", finish.Headers.Location?.OriginalString);
     }
@@ -95,7 +114,6 @@ public sealed class CookbookFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (Database is not null) await Database.DisposeAsync();
         if (app is not null) await app.DisposeAsync();
         if (google is not null) await google.DisposeAsync();
     }

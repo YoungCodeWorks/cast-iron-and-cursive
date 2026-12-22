@@ -1,0 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace CastIronAndCursive.Family;
+
+internal static class EnterPreview
+{
+    public static void Map(RouteGroupBuilder api) =>
+        api.MapPost("/preview/{role}", EnterPreviewAsync)
+            .WithName("EnterPreview")
+            .Produces(204).Produces(403).Produces(404);
+
+    private static async Task<IResult> EnterPreviewAsync(
+        string role, HttpContext context, DbContext db, CancellationToken token)
+    {
+        if (role is not ("organizer" or "contributor"))
+            return Results.NotFound();
+
+        var member = await db.Set<MemberRow>()
+            .Where(m => m.Role == role && m.GoogleSubject == "preview:" + role)
+            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion, m.GoogleSubject })
+            .SingleOrDefaultAsync(token);
+        if (member is null)
+            return Results.NotFound();
+
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, member.GoogleSubject);
+        return Results.NoContent();
+    }
+}
