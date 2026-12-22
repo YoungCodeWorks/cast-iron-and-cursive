@@ -2,7 +2,7 @@
 
 ## Try the local sample
 
-Run Aspire in Development with no Google client ID, Google client secret or owner email. On localhost, the cover offers Sam (organizer) and Lou (contributor). Choose **Sign out** to switch. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
+[Run Aspire](development.md#start-with-aspire) in Development with no Google client ID, Google client secret or owner email. On localhost, the cover offers Sam (organizer) and Lou (contributor). Choose **Sign out** to switch. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
 
 The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback, uses a separate preview cookie and enables only the two sample profiles for quick entry. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
 
@@ -36,6 +36,6 @@ Links expire after seven days and are single-use. The database stores a digest o
 
 ## Exercise access locally
 
-Run the integration suite from the [repository instructions](../README.md). Tests use a synthetic owner and an isolated database. Only in Development can the test harness point `Authentication__Google__TestOrigin` at an HTTP loopback provider implementing `/authorize`, `/token` and `/userinfo`. Use synthetic OAuth credentials and an isolated database for this mode. Leave the override unset for real sign-ins.
+Run the integration suite from the [verification instructions](development.md#verify-a-change). Tests use a synthetic owner and an isolated database. Only in Development can the test harness point `Authentication__Google__TestOrigin` at an HTTP loopback provider implementing `/authorize`, `/token` and `/userinfo`. Use synthetic OAuth credentials and an isolated database for this mode. Leave the override unset for real sign-ins.
 
 To verify membership manually, use two separate browser profiles. Redeem once, confirm another attempt fails in a signed-out profile, link Google, sign out and sign back in. The same member should return. A different, uninvited Google user should see no family data.

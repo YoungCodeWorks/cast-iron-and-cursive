@@ -4,7 +4,7 @@ Help families collect recipes, review them against the originals, and publish a 
 
 ## Work in the solution
 
-- Start with [README.md](README.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
+- Start with the [development guide](docs/development.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
 - Run local integration through `src/CastIronAndCursive.AppHost`. Declare resources such as PostgreSQL there and consume configuration from Aspire. Avoid fixed local ports or credentials.
 - Keep shared infrastructure such as health checks and telemetry in `src/CastIronAndCursive.ServiceDefaults`.
 - Use [cast-iron-and-cursive-design](.agents/skills/cast-iron-and-cursive-design/SKILL.md) when building or reviewing client UI. Start with the shared theme and components so new features inherit the cookbook’s design.
@@ -12,7 +12,7 @@ Help families collect recipes, review them against the originals, and publish a 
 ## Design API-first features
 
 - Start each capability with its HTTP contract and permissions. Give operations stable names, typed request and response schemas, and documented error responses. Test the API directly before wiring up the UI.
-- Keep [OpenAPI](docs/openapi.json) and the [generated TypeScript types](src/client/src/contract.d.ts) in sync using the [README commands](README.md#work-on-the-api). Review the contract diff and preserve compatibility with independently deployed clients. Use generated types in the client.
+- Keep [OpenAPI](docs/openapi.json) and the [generated TypeScript types](src/client/src/contract.d.ts) in sync using the [contract commands](docs/development.md#work-on-the-api). Review the contract diff and preserve compatibility with independently deployed clients. Use generated types in the client.
 - Keep the backend a modular monolith. Compose modules in `src/CastIronAndCursive.Web`. Put each use case in a vertical slice inside its owning module, with routing, authorization, validation, behavior and persistence together. Share code within the module when several slices need it.
 - Family owns sessions, membership and invitations. Recipes owns revisions, review and publication. Keep implementation details internal. Integrate through explicit contracts such as `ICurrentMember` and family-scoped queries owned by Family. Only the owning module writes its tables. Add new modules for distinct business capabilities.
 
@@ -25,7 +25,7 @@ Help families collect recipes, review them against the originals, and publish a 
 
 - Use EF Core for all application data access, including preview data and test fixtures. Write queries, joins and projections in LINQ and keep filtering on the database server. Use tracked entities and `SaveChangesAsync` for writes or conditional `ExecuteUpdateAsync` and `ExecuteDeleteAsync` for atomic set operations. Avoid handwritten SQL, database views, functions and stored procedures.
 - Define tables, relationships, indexes and constraints in the owning module. Compose them in `CookbookDbContext` with one EF Core migration history for PostgreSQL. Use `dotnet ef migrations add` to generate the entire migration and snapshot. Keep `Up` and `Down` generated. Correct the model and re-scaffold unshipped migrations instead of writing DDL by hand.
-- Follow the [schema workflow](README.md#change-the-schema). Use the EF Core migration bundle from `CastIronAndCursive.Database`. Aspire runs it before the API locally. Keep schema changes and pending migration checks out of request handling and API startup. Verify fresh installation, rollback, repeat application and the pending model changes check on disposable databases.
+- Follow the [schema workflow](docs/development.md#change-the-schema). Use the EF Core migration bundle from `CastIronAndCursive.Database`. Aspire runs it before the API locally. Keep schema changes and pending migration checks out of request handling and API startup. Verify fresh installation, rollback, repeat application and the pending model changes check on disposable databases.
 
 ## Protect family content
 
