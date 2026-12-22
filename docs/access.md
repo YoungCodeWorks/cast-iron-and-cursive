@@ -12,7 +12,7 @@ Use an empty PostgreSQL database and configure the **web** resource before start
 
 Set these values privately on the web process. Keep them out of source control and screenshots.
 
-For Aspire development use the web project's .NET user secrets. Run `dotnet user-secrets set "Family:Name" "The Orchard Table" --project src/FlourAndInk.Web` from the repository root as an example. Set the other keys the same way, replacing double underscores with colons, or use a secrets editor to avoid putting credentials in shell history. Restart the web process after changes.
+For Aspire development use the web project's .NET user secrets. Run `dotnet user-secrets set "Family:Name" "The Orchard Table" --project src/CastIronAndCursive.Web` from the repository root as an example. Set the other keys the same way, replacing double underscores with colons, or use a secrets editor to avoid putting credentials in shell history. Restart the web process after changes.
 
 | Environment variable | Value |
 | --- | --- |

@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
 
-namespace FlourAndInk.Web;
+namespace CastIronAndCursive.Web;
 
 public static partial class FamilyAccess
 {

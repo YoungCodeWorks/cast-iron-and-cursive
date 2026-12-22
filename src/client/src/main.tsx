@@ -34,7 +34,7 @@ function CookbookCover({ session, invite }: { session?: Session; invite: string 
     <main className="cover">
       <p className="edition">Family cookbook</p>
       <img src={rollingPin} width="280" height="122" alt="" />
-      <h1>Flour &amp; Ink</h1>
+      <h1>Cast Iron &amp; Cursive</h1>
       <p className="note">Recipes worth passing down</p>
       {session?.preview && invite === null && (
         <section className="welcome preview" aria-label="Local preview">
@@ -107,7 +107,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
     <div className="workspace">
       <header>
         <div className="masthead">
-          <h1>Flour &amp; Ink</h1>
+          <h1>Cast Iron &amp; Cursive</h1>
           <div className="account">
             <span>{member.name}{session.preview && ' · ' + member.role}</span>
             {!member.linked && session.googleEnabled && <a href="/auth/google">Link Google</a>}

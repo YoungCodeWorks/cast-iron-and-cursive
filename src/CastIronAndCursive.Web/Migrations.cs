@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace FlourAndInk.Web;
+namespace CastIronAndCursive.Web;
 
 internal static class Migrations
 {
@@ -10,7 +10,7 @@ internal static class Migrations
         await using var transaction = await connection.BeginTransactionAsync();
         await using var setup = connection.CreateCommand();
         setup.CommandText = """
-            select pg_advisory_xact_lock(hashtext('flour-and-ink/migrations'));
+            select pg_advisory_xact_lock(hashtext('cast-iron-and-cursive/migrations'));
             create table if not exists schema_migrations (
                 filename text primary key, applied_at timestamptz not null default now()
             );

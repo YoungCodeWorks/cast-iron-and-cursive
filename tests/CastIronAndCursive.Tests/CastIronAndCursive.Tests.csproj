@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../../src/FlourAndInk.AppHost/FlourAndInk.AppHost.csproj" />
+    <ProjectReference Include="../../src/CastIronAndCursive.AppHost/CastIronAndCursive.AppHost.csproj" />
     <PackageReference Include="Aspire.Hosting.Testing" Version="$(AspireVersion)" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Npgsql" Version="10.0.4" />

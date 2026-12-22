@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
 using Npgsql;
 
-namespace FlourAndInk.Web;
+namespace CastIronAndCursive.Web;
 
 public static partial class FamilyAccess
 {

@@ -1,9 +1,9 @@
 {
-  "name": "flour-and-ink-browser-tests",
+  "name": "cast-iron-and-cursive-browser-tests",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "dotnet publish ../../src/FlourAndInk.Web -c Release -o ../../artifacts/publish && playwright test cover.spec.mjs --workers=1 --output=../../artifacts/browser"
+    "test": "dotnet publish ../../src/CastIronAndCursive.Web -c Release -o ../../artifacts/publish && playwright test cover.spec.mjs --workers=1 --output=../../artifacts/browser"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

@@ -1,13 +1,14 @@
 import { chromium, devices, expect, test, webkit } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
-const origin = process.env.FLOUR_ORIGIN
-const provider = process.env.FLOUR_PROVIDER
+const origin = process.env.CAST_IRON_AND_CURSIVE_ORIGIN
+const provider = process.env.CAST_IRON_AND_CURSIVE_PROVIDER
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByRole('textbox', { name, exact: true })
 const click = (page, name) => button(page, name).click()
 
 async function proof(page, info, name) {
+  await expect(page.getByRole('heading', { level: 1, name: 'Cast Iron & Cursive', exact: true })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, scale: 'css' })

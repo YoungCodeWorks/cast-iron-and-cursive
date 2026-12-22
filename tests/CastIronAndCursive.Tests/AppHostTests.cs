@@ -10,8 +10,8 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
     {
         public BrowserFactAttribute()
         {
-            if (Environment.GetEnvironmentVariable("FLOUR_BROWSER") != "1")
-                Skip = "Set FLOUR_BROWSER=1 after installing Playwright to exercise mobile browsers.";
+            if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") != "1")
+                Skip = "Set CAST_IRON_AND_CURSIVE_BROWSER=1 after installing Playwright to exercise mobile browsers.";
         }
     }
 
@@ -24,7 +24,7 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "node_modules/@playwright/test/cli.js", "test", "family.spec.mjs",
                 "--workers=1", "--output=../../artifacts/family" },
-            Environment = { ["FLOUR_ORIGIN"] = fixture.Web.AbsoluteUri, ["FLOUR_PROVIDER"] = fixture.Provider }
+            Environment = { ["CAST_IRON_AND_CURSIVE_ORIGIN"] = fixture.Web.AbsoluteUri, ["CAST_IRON_AND_CURSIVE_PROVIDER"] = fixture.Provider }
         };
         using var browser = Process.Start(start)!;
         var log = browser.StandardOutput.ReadToEndAsync();
@@ -48,7 +48,7 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         Assert.Equal("cookbook", await query.ExecuteScalarAsync());
         using var client = fixture.Session();
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
-        Assert.Contains("<title>Flour &amp; Ink</title>", await client.GetStringAsync("/"));
+        Assert.Contains("<title>Cast Iron &amp; Cursive</title>", await client.GetStringAsync("/"));
         Assert.False((await Read(await client.GetAsync("/api/me"))).GetProperty("preview").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/organizer", null)).StatusCode);
     }
@@ -100,7 +100,7 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         Assert.Equal(profile.GetProperty("id").GetGuid(), linked.GetProperty("id").GetGuid());
         Assert.True(linked.GetProperty("linked").GetBoolean());
         Assert.False(linked.GetProperty("canReview").GetBoolean());
-        returning.DefaultRequestHeaders.Remove("X-Flour-Ink");
+        returning.DefaultRequestHeaders.Remove("X-Cast-Iron-Cursive");
         Assert.Equal(HttpStatusCode.Forbidden, (await returning.PostAsync("/api/logout", null)).StatusCode);
     }
 

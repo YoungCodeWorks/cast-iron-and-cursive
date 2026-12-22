@@ -190,7 +190,7 @@ small { display: block; margin-top: .25rem }
 @media (max-width: 45rem) {
   .workspace { padding: .9rem .65rem 2rem }
   .masthead { padding-inline: .5rem; margin-bottom: .25rem }
-  .masthead h1 { font-size: 1.9rem }
+  .masthead h1 { font-size: min(8.5vw, 1.9rem) }
   .account { gap: .6rem }
   nav { margin-bottom: .35rem }
   nav button { padding-inline: .55rem; flex: 1 0 auto; border-radius: 4px }

@@ -1,4 +1,4 @@
-# Flour & Ink verification map
+# Cast Iron & Cursive verification map
 
 Start with [Launch and Doctor](../SKILL.md).
 

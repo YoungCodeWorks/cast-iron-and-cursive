@@ -1,12 +1,12 @@
-# Flour & Ink
+# Cast Iron & Cursive
 
 Help families collect recipes, review them against the originals, and publish a private cookbook for screens and spiral binding. Keep contributions simple on a phone. Leave social features and meal planning outside this scope.
 
 ## Work in the solution
 
-- Start with [README.md](README.md) for prerequisites and commands. Use `FlourAndInk.slnx` with .NET 11.
-- Run local integration through `src/FlourAndInk.AppHost`. Declare resources such as PostgreSQL there and consume configuration from Aspire. Avoid fixed local ports or credentials.
-- Keep shared infrastructure such as health checks and telemetry in `src/FlourAndInk.ServiceDefaults`. Put cookbook behavior in `src/FlourAndInk.Web` and the React, TypeScript and Vite UI in `src/client`.
+- Start with [README.md](README.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
+- Run local integration through `src/CastIronAndCursive.AppHost`. Declare resources such as PostgreSQL there and consume configuration from Aspire. Avoid fixed local ports or credentials.
+- Keep shared infrastructure such as health checks and telemetry in `src/CastIronAndCursive.ServiceDefaults`. Put cookbook behavior in `src/CastIronAndCursive.Web` and the React, TypeScript and Vite UI in `src/client`.
 - Keep the ASP.NET Core app deployable with the built client on Railway, independent of the local Aspire dashboard.
 
 ## Protect family content
@@ -18,7 +18,7 @@ Help families collect recipes, review them against the originals, and publish a 
 
 ## Verify changes
 
-Use [verify-flour-and-ink](.agents/skills/verify-flour-and-ink/SKILL.md) to exercise the real build. Update its [feature map](.agents/skills/verify-flour-and-ink/features/README.md) when adding or changing a user journey. For orchestration changes, check the affected service through Aspire. For print changes, inspect the generated PDF alongside the preview. Report what ran and any checks still outstanding.
+Use [verify-cast-iron-and-cursive](.agents/skills/verify-cast-iron-and-cursive/SKILL.md) to exercise the real build. Update its [feature map](.agents/skills/verify-cast-iron-and-cursive/features/README.md) when adding or changing a user journey. For orchestration changes, check the affected service through Aspire. For print changes, inspect the generated PDF alongside the preview. Report what ran and any checks still outstanding.
 
 For changes that could alter recipe content, use [verify-recipe-fidelity](.agents/skills/verify-recipe-fidelity/SKILL.md). Add future project skills under `.agents/skills/<skill-name>/SKILL.md` with a matching frontmatter name and a description of when to use the skill.
 

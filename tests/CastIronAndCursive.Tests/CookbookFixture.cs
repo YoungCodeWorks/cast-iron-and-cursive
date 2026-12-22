@@ -42,7 +42,7 @@ public sealed class CookbookFixture : IAsyncLifetime
     public HttpClient Session()
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = Web };
-        client.DefaultRequestHeaders.Add("X-Flour-Ink", "1");
+        client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         return client;
     }
 

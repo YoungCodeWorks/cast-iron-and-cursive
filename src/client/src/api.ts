@@ -35,7 +35,7 @@ export async function api(url: string, method = 'GET', body?: object): Promise<u
   const response = await fetch(url, {
     method,
     cache: 'no-store',
-    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Flour-Ink': '1' },
+    headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Cast-Iron-Cursive': '1' },
     body: JSON.stringify(body),
   })
   if (!response.ok) {

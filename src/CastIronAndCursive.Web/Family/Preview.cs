@@ -1,7 +1,7 @@
 using System.Net;
 using Npgsql;
 
-namespace FlourAndInk.Web;
+namespace CastIronAndCursive.Web;
 
 public static partial class FamilyAccess
 {
@@ -54,7 +54,7 @@ public static partial class FamilyAccess
                 sam uuid := gen_random_uuid();
                 lou uuid := gen_random_uuid();
             BEGIN
-                PERFORM pg_advisory_xact_lock(hashtext('flour-and-ink/preview'));
+                PERFORM pg_advisory_xact_lock(hashtext('cast-iron-and-cursive/preview'));
                 IF current_database() <> 'cookbook_preview' OR EXISTS (SELECT FROM families) THEN
                     RETURN;
                 END IF;

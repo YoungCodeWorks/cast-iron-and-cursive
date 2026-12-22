@@ -1,5 +1,5 @@
 {
   "appHost": {
-    "path": "src/FlourAndInk.AppHost/FlourAndInk.AppHost.csproj"
+    "path": "src/CastIronAndCursive.AppHost/CastIronAndCursive.AppHost.csproj"
   }
 }

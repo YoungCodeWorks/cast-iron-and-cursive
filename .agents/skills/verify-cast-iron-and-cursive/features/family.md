@@ -12,7 +12,7 @@ Sign in as the owner. In **Members**, create an invitation. Open it in a separat
 
 ## Driving it with Playwright
 
-Run `dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1` from the root. The fixture launches the app with a loopback Google substitute. Each phone emulation has a separate owner, contributor and reader browser session. The contributor reopens a saved draft. The reader must see no pending recipe, then ½ tsp salt, still ½ tsp while a revision awaits approval, and finally ¼ tsp. Inspect the entry, review, approved and revised PNGs and accessibility snapshots in `artifacts/family/`.
+Run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1` from the root. The fixture launches the app with a loopback Google substitute. Each phone emulation has a separate owner, contributor and reader browser session. The contributor reopens a saved draft. The reader must see no pending recipe, then ½ tsp salt, still ½ tsp while a revision awaits approval, and finally ¼ tsp. Inspect the entry, review, approved and revised PNGs and accessibility snapshots in `artifacts/family/`.
 
 API tests also exercise simultaneous decisions and invitation acceptance, expired and revoked invitations, Google linking, account isolation, return, resubmission and archive. For content changes apply [verify-recipe-fidelity](../../verify-recipe-fidelity/SKILL.md).
 
