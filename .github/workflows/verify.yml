@@ -21,13 +21,13 @@ jobs:
           - suite: preview
             filter: FullyQualifiedName~PreviewTests
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 11.0.x
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
           cache: npm
@@ -65,10 +65,33 @@ jobs:
       - run: dotnet test CastIronAndCursive.slnx --no-build --filter '${{ matrix.filter }}' -e CAST_IRON_AND_CURSIVE_BROWSER=1
       - run: npm --prefix tests/browser test
         if: matrix.suite == 'preview'
+      - name: Rehearse the Railway release without credentials
+        if: matrix.suite == 'preview'
+        run: |
+          node --test release/deploy.test.mjs
+          dotnet ef migrations bundle --project src/CastIronAndCursive.Database --configuration Release --no-build --output artifacts/api/efbundle
+          cp release/api/* artifacts/api/
+          cp release/frontend/* artifacts/frontend/
+          docker build -t cookbook-api artifacts/api
+          docker run --rm --network none cookbook-api /app/efbundle --help
+          docker build -t cookbook-frontend artifacts/frontend
+      - name: Save the tested services for this run
+        if: >-
+          matrix.suite == 'preview' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && vars.RAILWAY_RELEASE_ENABLED == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: railway-${{ github.sha }}
+          path: |
+            artifacts/api/
+            artifacts/frontend/
+          overwrite: true
+          retention-days: 1
+          if-no-files-found: error
       - name: Stop Playwright
         if: always()
         run: docker rm -f browsers
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: browser-evidence-${{ matrix.suite }}
@@ -79,3 +102,45 @@ jobs:
             artifacts/family/**/*.aria.yml
           if-no-files-found: ignore
           retention-days: 7
+
+  release:
+    needs: verify
+    if: >-
+      github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.RAILWAY_RELEASE_ENABLED == 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: railway-production
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: release
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: railway-${{ github.sha }}
+          path: services
+      - name: Install Railway CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/railwayapp/cli/releases/download/v5.91.2/railway-v5.91.2-x86_64-unknown-linux-gnu.tar.gz -o railway.tar.gz
+          echo '925961d6f8231cd9351165f8c7eb842675f971456fe4a062305555a231025e28  railway.tar.gz' | sha256sum --check
+          tar -xzf railway.tar.gz railway
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Migrate, deploy the API and frontend, then check both domains
+        working-directory: services
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          RELEASE_ENABLED: ${{ vars.RAILWAY_RELEASE_ENABLED }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: node ../release/deploy.mjs
