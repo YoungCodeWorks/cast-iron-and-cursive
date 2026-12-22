@@ -91,7 +91,7 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute f
 
 ## Deploy on Railway
 
-Publish two services from the repository root. Each needs the .NET 11 runtime. Only the frontend build needs Node.
+Publish two services from the repository root. Each needs the ASP.NET Core 11 Runtime. Only the frontend build needs Node.
 
 ```sh
 dotnet publish src/CastIronAndCursive.Web -c Release -o artifacts/api

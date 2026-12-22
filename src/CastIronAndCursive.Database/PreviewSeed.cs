@@ -11,7 +11,10 @@ internal static class PreviewSeed
     {
         var actual = (NpgsqlConnection)db.Database.GetDbConnection();
         if (actual.Host != expected.Host || actual.Port != expected.Port ||
-            actual.Database != expected.Database || FamilyModule.HasFamilies(db))
+            actual.Database != expected.Database)
+            return;
+
+        if (!db.Database.GetAppliedMigrations().Any() || FamilyModule.HasFamilies(db))
             return;
 
         var book = Guid.NewGuid();

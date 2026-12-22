@@ -54,16 +54,17 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
         await Task.WhenAll(RunBundle(), RunBundle());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        await RunWithDifferentPreviewPort();
+        await RunPreviewBundle(configuredPort: fixture.Api.Port);
         Assert.False(await FamilyModule.HasFamiliesAsync(db));
         Assert.False(await db.Set<RecipeRevision>().AnyAsync());
 
-        await RunBundle(Migration.InitialDatabase);
+        await RunPreviewBundle(Migration.InitialDatabase);
         Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
-        await RunBundle();
+        await RunPreviewBundle();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.True(await FamilyModule.HasFamiliesAsync(db));
 
-        Task RunBundle(string? target = null)
+        Task RunBundle()
         {
             var start = new ProcessStartInfo(fixture.MigrationBundle)
             {
@@ -73,29 +74,32 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
                     ["ConnectionStrings__cookbook"] = fixture.EmptyDatabase
                 }
             };
-            if (target is not null)
-                start.ArgumentList.Add(target);
             return ExecuteBundle(start);
         }
 
-        Task RunWithDifferentPreviewPort()
+        Task RunPreviewBundle(string? migration = null, int? configuredPort = null)
         {
-            var target = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
-            var configured = new NpgsqlConnectionStringBuilder { Host = target.Host, Port = fixture.Api.Port };
-            var redirected = new ProcessStartInfo(fixture.MigrationBundle);
-            redirected.Environment["DOTNET_ENVIRONMENT"] = "Development";
-            redirected.Environment["Authentication__Google__ClientId"] = "";
-            redirected.Environment["Authentication__Google__ClientSecret"] = "";
-            redirected.Environment["Family__OwnerEmail"] = "";
+            var configured = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
+            var start = new ProcessStartInfo(fixture.MigrationBundle);
+            start.Environment["DOTNET_ENVIRONMENT"] = "Development";
+            start.Environment["Authentication__Google__ClientId"] = "";
+            start.Environment["Authentication__Google__ClientSecret"] = "";
+            start.Environment["Family__OwnerEmail"] = "";
+            if (migration is not null)
+                start.ArgumentList.Add(migration);
+            if (configuredPort is int port)
+            {
+                var target = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
+                configured.Port = port;
+                start.Environment["PGPASSWORD"] = target.Password;
+                target.Remove("Password");
+                start.ArgumentList.Add("--connection");
+                start.ArgumentList.Add(target.ConnectionString);
+            }
+            start.Environment["ConnectionStrings__preview"] = configured.ConnectionString;
             configured.Database = "cookbook";
-            redirected.Environment["ConnectionStrings__cookbook"] = configured.ConnectionString;
-            configured.Database = "cookbook_preview";
-            redirected.Environment["ConnectionStrings__preview"] = configured.ConnectionString;
-            redirected.Environment["PGPASSWORD"] = target.Password;
-            target.Remove("Password");
-            redirected.ArgumentList.Add("--connection");
-            redirected.ArgumentList.Add(target.ConnectionString);
-            return ExecuteBundle(redirected);
+            start.Environment["ConnectionStrings__cookbook"] = configured.ConnectionString;
+            return ExecuteBundle(start);
         }
 
         static async Task ExecuteBundle(ProcessStartInfo start)
