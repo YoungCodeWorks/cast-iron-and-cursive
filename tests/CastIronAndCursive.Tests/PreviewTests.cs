@@ -47,7 +47,9 @@ public class PreviewTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/owner", null, token)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(organizer, null, token)).StatusCode);
         var book = await client.GetFromJsonAsync<JsonElement>("/api/recipes", token);
-        Assert.Equal(2, book.GetProperty("published").GetArrayLength());
+        Assert.Equal(3, book.GetProperty("published").GetArrayLength());
+        Assert.Contains(book.GetProperty("published").EnumerateArray(), r =>
+            r.GetProperty("title").GetString() == "Summer Peach Cobbler");
         var pending = Assert.Single(book.GetProperty("pending").EnumerateArray());
         Assert.Contains("1 1/2 cups cold water", pending.GetProperty("ingredients").GetString());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/members", token)).StatusCode);
@@ -63,5 +65,8 @@ public class PreviewTests
         await using var primary = NpgsqlDataSource.Create((await app.GetConnectionStringAsync("cookbook", token))!);
         await using var query = primary.CreateCommand("select to_regclass('public.families') is null");
         Assert.Equal(true, await query.ExecuteScalarAsync(token));
+
+        if (Environment.GetEnvironmentVariable("CAST_IRON_AND_CURSIVE_BROWSER") == "1")
+            await BrowserChecks.RunAsync("preview", client.BaseAddress);
     }
 }
