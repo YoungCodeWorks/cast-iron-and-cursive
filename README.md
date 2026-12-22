@@ -1,6 +1,6 @@
 # Flour & Ink
 
-A private family cookbook for preserving recipes and making spiral-bound books. The first build shows a responsive cover. Follow the [implementation backlog](https://github.com/davidallyoung/flour-and-ink/issues?q=is%3Aissue+sort%3Acreated-asc) for invitations, review, transcription, and publishing.
+A private family cookbook for preserving recipes and making spiral-bound books. Invite a relative, save a handwritten recipe as typed text, and have an organizer review it before it appears in the cookbook. Photo transcription, book design and printing are in the [implementation backlog](https://github.com/davidallyoung/flour-and-ink/issues?q=is%3Aissue+sort%3Acreated-asc).
 
 ## Start with Aspire
 
@@ -14,19 +14,24 @@ aspire run
 
 Alternatively, run `dotnet run --project src/FlourAndInk.AppHost` without the Aspire CLI. If your browser needs to trust the local dashboard certificate, follow the .NET development certificate instructions for your OS. Keep the dashboard login URL private.
 
-Open **web** in the Aspire dashboard when **cookbook** and **web** are healthy. The first run downloads PostgreSQL. Aspire creates a disposable database and supplies the connection string to the web project. Stop the foreground session with Ctrl+C. No accounts, API keys, migrations, or seed data are needed for this cover.
+Open **web** in the Aspire dashboard when **cookbook** and **web** are healthy. The first run downloads PostgreSQL. Aspire creates a disposable database and supplies the connection string to the web project. The web host runs the numbered SQL migrations on startup. Stop the foreground session with Ctrl+C.
+
+With no Google or owner settings, open **web** on localhost and select **Enter as organizer** to browse two sample recipes and review Honey Peach Lemonade. **Sign out** and choose **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
+
+For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases are disposable.** A standalone publish without a database serves just the cover.
 
 ## Verify a change
 
 ```sh
-dotnet test FlourAndInk.slnx
 npm ci --prefix tests/browser
 cd tests/browser
-npx playwright install chromium --only-shell
-npm test
+npx playwright install chromium webkit --only-shell
+cd ../..
+dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1
+npm --prefix tests/browser test
 ```
 
-The .NET test starts an isolated Aspire stack, queries PostgreSQL, and loads the cover. The browser tests publish the web project, run it on a temporary loopback port, and check the rendered cover on desktop and mobile Chromium. Inspect screenshots, accessibility snapshots and navigation records under `artifacts/browser/`. Each browser run replaces the previous results.
+The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute for Google. It checks access across families, invitation races, and publication of revisions. With `FLOUR_BROWSER=1`, it also drives contributor, organizer and reader sessions with Playwright using Pixel 5 Chromium and iPhone 13 WebKit emulation. Omit that flag for the API tests alone. The npm command tests a standalone publish on desktop and mobile Chromium. Inspect screenshots and accessibility snapshots in `artifacts/family/` and `artifacts/browser/`. Each suite replaces its own previous results.
 
 ## Project layout
 
