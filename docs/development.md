@@ -66,9 +66,11 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute f
 
 The client tests include a standalone host check. To run them without Playwright, first run `dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend`, then `npm --prefix src/client test`.
 
-CI starts two jobs in parallel. **Frontend** checks the generated types, publishes the client and host, and tests client requests and the published site. **Backend** publishes the API, checks migrations and runs the unit and integration tests with `CAST_IRON_AND_CURSIVE_PUBLISHED=api`. Aspire starts the published API without the frontend.
+CI starts three jobs in parallel. **Images** builds both [Railway images](deployment.md#build-directly-on-railway), starts each on an assigned port and checks readiness, the frontend page and the migration executable.
 
-**E2E** waits for both jobs to pass. It downloads both publishes, the migration bundle, the compiled tests and Aspire's orchestrator. With `CAST_IRON_AND_CURSIVE_PUBLISHED=all`, Aspire runs both published apps. The job runs the E2E tests from the test DLL and uses `npm --prefix tests/browser run test:published` for standalone deployments. All suites share Microsoft's Playwright image for the locked npm version. The browsers reach the hosts over loopback.
+**Frontend** checks the generated types, publishes the client and host, and tests client requests and the published site. **Backend** publishes the API, checks migrations and runs the unit and integration tests with `CAST_IRON_AND_CURSIVE_PUBLISHED=api`. Aspire starts the published API without the frontend.
+
+**E2E** waits for Frontend and Backend to pass. It downloads both publishes, the migration bundle, the compiled tests and Aspire's orchestrator. With `CAST_IRON_AND_CURSIVE_PUBLISHED=all`, Aspire runs both published apps. The job runs the E2E tests from the test DLL and uses `npm --prefix tests/browser run test:published` for standalone deployments. All suites share Microsoft's Playwright image for the locked npm version. The browsers reach the hosts over loopback.
 
 Both .NET test runs in CI let xUnit run family and preview in parallel. Each stack has its own containers and ports and reads the same published files. Local project launches stay sequential because they share build outputs.
 

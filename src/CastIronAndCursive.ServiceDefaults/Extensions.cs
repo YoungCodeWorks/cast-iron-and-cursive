@@ -12,6 +12,9 @@ public static class Extensions
 {
     public static void AddServiceDefaults(this IHostApplicationBuilder builder)
     {
+        if (builder.Configuration["PORT"] is { Length: > 0 } port)
+            builder.Configuration["HTTP_PORTS"] = port;
+
         builder.Services.AddHealthChecks();
         builder.Logging.AddOpenTelemetry();
         var telemetry = builder.Services.AddOpenTelemetry()

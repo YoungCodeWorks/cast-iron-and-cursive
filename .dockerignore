@@ -1,0 +1,13 @@
+*
+!Directory.Build.props
+!global.json
+!dotnet-tools.json
+!src/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/*.user
+**/.env*
+**/.npmrc
+**/appsettings.Local.json
