@@ -14,11 +14,19 @@ aspire run
 
 Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without the Aspire CLI. If your browser needs to trust the local dashboard certificate, follow the .NET development certificate instructions for your OS. Keep the dashboard login URL private.
 
-Open **web** in the Aspire dashboard after **migrations** exits successfully and **api** and **web** are healthy. The first run downloads PostgreSQL. Aspire supplies database connections to the migration job and API, and gives the frontend the API address. Stop the foreground session with Ctrl+C.
+Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. Aspire supplies database connections to the migration job and API, generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
 
 With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open Summer Peach Cobbler from the featured card, browse the three sample recipes by section, or review Honey Peach Lemonade. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
-For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases are disposable.** A standalone frontend without an API address serves just the cover.
+For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves just the cover.
+
+## Add recipe photos
+
+In **Add recipe**, use **Take photo** or **Choose photos**. Adding photos saves the form as a private draft, then saves each successful upload in order. Wait for the saved message before leaving. If interrupted, choose **Retry upload** or **Skip this photo** before saving or submitting. Skipping leaves that image out of the draft even if the server received it. Reopen **My recipes** to see completed photos after closing the browser. Choose **Recipe card**, **Dish photo** or **Family photo** for each image. Reorder the pages, add captions and save or submit the changes.
+
+A title and a recipe card are enough to send a recipe for review. Automatic transcription is still planned. The organizer can type missing text while looking at the original or return the recipe for clarification. Approval always requires ingredients and directions.
+
+Each recipe holds up to 12 still JPEG, PNG or WebP images, each up to 12 MiB, 50 megapixels and 12,000 pixels on either side. Export HEIC photos as JPEG first. **Open original** includes the file's original metadata, which can include location. Only attach images you want the family to see after approval. Removing an attachment from a new revision preserves the original in earlier revisions.
 
 ## Work on the API
 
@@ -90,3 +98,16 @@ dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 1. Configure `ConnectionStrings__cookbook` with an Npgsql connection string on the backend. Use `dotnet artifacts/api/CastIronAndCursive.Web.dll --migrate` as the pre-deploy command. Start with `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API refuses to start against a database with pending migrations.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api`, `/auth` and `/signin-google` to the API and keeps the browser on one origin. Use the [public frontend origin for Google](docs/access.md).
 3. Bind each service to its assigned port using `ASPNETCORE_HTTP_PORTS`. Check `/health` and `/alive` on each service. API readiness includes the configured database. Check `/api/me` through the frontend to verify the proxy connection.
+4. Create a private [Railway bucket](https://docs.railway.com/storage-buckets) and add its read/write variable references to the **API only**. Replace `Bucket` with the bucket service name. Use the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
+
+```dotenv
+Photos__Endpoint=${{Bucket.ENDPOINT}}
+Photos__Bucket=${{Bucket.BUCKET}}
+Photos__AccessKey=${{Bucket.ACCESS_KEY_ID}}
+Photos__SecretKey=${{Bucket.SECRET_ACCESS_KEY}}
+Photos__Region=${{Bucket.REGION}}
+```
+
+The default URL style is virtual-hosted. Set `Photos__ForcePathStyle=true` only if the bucket’s Credentials tab specifies path style. Aspire sets this for local SeaweedFS. The API needs GetObject, PutObject and DeleteObject in the private bucket. Without storage configuration, uploads and authorized photo reads return 503. Typed entry still works.
+
+Back up the bucket together with PostgreSQL. Each family, recipe and photo UUID (lowercase, without hyphens) identifies a prefix containing `original` and `preview`. Preserve keys on restore. Compare against **all** revision rows before reclaiming any unreferenced objects left by an interrupted write. Rolling back the photo migration drops photo references, so restore the matching database backup to recover them.

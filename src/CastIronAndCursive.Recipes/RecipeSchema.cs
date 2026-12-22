@@ -34,6 +34,8 @@ public static class RecipeSchema
         revision.Property(r => r.Temperature).HasColumnName("temperature");
         revision.Property(r => r.Timing).HasColumnName("timing");
         revision.Property(r => r.Story).HasColumnName("story");
+        revision.Property(r => r.UploadId).HasColumnName("upload_id");
+        revision.Property(r => r.SkippedUploadId).HasColumnName("skipped_upload_id");
 
         revision.HasKey(r => new { r.FamilyId, r.RecipeId, r.Version });
         FamilySchema.ConfigureMemberReference(revision, r => new { r.FamilyId, r.SubmitterId });
@@ -43,6 +45,23 @@ public static class RecipeSchema
             .HasDatabaseName("latest_approved_recipes")
             .IsDescending(false, false, true)
             .HasFilter("status = 'approved'");
+
+        var photo = model.Entity<RevisionPhoto>();
+        photo.ToTable("revision_photos", table =>
+        {
+            table.HasCheckConstraint("photo_kind", "kind IN ('card', 'dish', 'family')");
+            table.HasCheckConstraint("photo_position", "position BETWEEN 0 AND 11");
+        });
+        photo.Property(p => p.FamilyId).HasColumnName("family_id");
+        photo.Property(p => p.RecipeId).HasColumnName("recipe_id");
+        photo.Property(p => p.Version).HasColumnName("version");
+        photo.Property(p => p.PhotoId).HasColumnName("photo_id");
+        photo.Property(p => p.Position).HasColumnName("position");
+        photo.Property(p => p.Kind).HasColumnName("kind");
+        photo.Property(p => p.Caption).HasColumnName("caption").HasMaxLength(300);
+        photo.HasKey(p => new { p.FamilyId, p.RecipeId, p.Version, p.PhotoId });
+        photo.HasIndex(p => new { p.FamilyId, p.RecipeId, p.Version, p.Position }).IsUnique();
+        revision.HasMany(r => r.Photos).WithOne().HasForeignKey(p => new { p.FamilyId, p.RecipeId, p.Version });
     }
 }
 
@@ -65,4 +84,18 @@ internal sealed class RecipeRevision
     public required string Temperature { get; set; }
     public required string Timing { get; set; }
     public required string Story { get; set; }
+    public Guid? UploadId { get; set; }
+    public Guid? SkippedUploadId { get; set; }
+    public List<RevisionPhoto> Photos { get; set; } = [];
+}
+
+internal sealed class RevisionPhoto
+{
+    public Guid FamilyId { get; set; }
+    public Guid RecipeId { get; set; }
+    public int Version { get; set; }
+    public Guid PhotoId { get; set; }
+    public int Position { get; set; }
+    public required string Kind { get; set; }
+    public required string Caption { get; set; }
 }

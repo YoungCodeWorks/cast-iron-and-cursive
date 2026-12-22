@@ -23,6 +23,6 @@ One local option is to draw a self-contained SVG with explicit pixel dimensions 
 
 ## Check the evidence
 
-Use synthetic data. Inspect images for private names, paths, account details, credentials and invitation or dashboard URLs. Recapture safely if needed. Embed GitHub attachments or publicly readable raw image URLs pinned to a commit. Local paths and expiring CI links will leave reviewers without evidence.
+Use synthetic data. Inspect images for private names, paths, account details, credentials and invitation or dashboard URLs. Recapture safely if needed. Keep review images in the ignored `artifacts/` directory and upload them directly to the PR. Do not commit PNG evidence. With GitHub CLI 2.99 or newer, reference each local image in Markdown and repeat `--attach` with the identical path for each image on `gh pr create` or `gh pr edit`. For example, `![What changed](./artifacts/change.png)` pairs with `--attach ./artifacts/change.png`. Preserve existing attachment links for unchanged evidence. Local paths and expiring CI links will leave reviewers without evidence.
 
 Preview the PR and verify anonymous access to every image, PNG content for diagrams and correct image order. If evidence is blocked, state exactly what is missing and why. Preserve the review status of existing PRs. Never fabricate results or substitute placeholders.

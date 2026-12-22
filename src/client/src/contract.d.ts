@@ -144,9 +144,53 @@ export interface paths {
         get: operations["ReadRecipe"];
         /**
          * Save or submit your recipe, or review a pending submission as an organizer.
-         * @description Use a new UUID and version 0 to create a recipe. For edits, send the latest version. Omitted fields retain their current values. Returning a submission requires a reason.
+         * @description Use a new UUID and version 0 to create a recipe. For edits, send the latest version. Omitted fields retain their current values. Send photos in display order using existing IDs only. A title and card photo are enough to submit. Approval requires ingredients and directions. Returning a submission requires a reason.
          */
         put: operations["ChangeRecipe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recipes/{id}/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Append one photo to your saved draft and return its new revision.
+         * @description Send the draft version and kind (card, dish or family). Use a fresh upload UUID per file. Retry the same UUID and version after an interrupted request. Maximum 12 stills, 12 MiB and 50 MP each.
+         */
+        put: operations["UploadPhoto"];
+        post?: never;
+        /**
+         * Skip an interrupted photo upload on your draft.
+         * @description Use the upload UUID and starting version from the original PUT. Returns the draft without that photo whether or not the upload finished. Other edits conflict.
+         */
+        delete: operations["SkipPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recipes/{id}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a photo from a recipe revision visible to you.
+         * @description Returns a JPEG preview. Request original=true for the unmodified file.
+         */
+        get: operations["ReadPhoto"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -201,6 +245,7 @@ export interface components {
             temperature: string;
             timing: string;
             story: string;
+            photos: components["schemas"]["RecipePhoto"][];
         };
         RecipeChange: {
             /** Format: int32 */
@@ -217,6 +262,7 @@ export interface components {
             temperature?: null | string;
             timing?: null | string;
             story?: null | string;
+            photos?: null | components["schemas"]["RecipePhoto"][];
         };
         RecipeCollection: {
             published: components["schemas"]["Recipe"][];
@@ -226,12 +272,21 @@ export interface components {
         RecipeError: {
             error: string;
         };
+        RecipePhoto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "card" | "dish" | "family";
+            caption: string;
+        };
         SessionResponse: {
             member: null | components["schemas"]["Member"];
             familyName: null | string;
             googleEnabled: boolean;
             preview: boolean;
         };
+        /** Format: binary */
+        Stream: string;
     };
     responses: never;
     parameters: never;
@@ -684,6 +739,229 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+        };
+    };
+    UploadPhoto: {
+        parameters: {
+            query: {
+                version: number | string;
+                kind: string;
+            };
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+            };
+            path: {
+                id: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": components["schemas"]["Stream"];
+                "image/png": components["schemas"]["Stream"];
+                "image/webp": components["schemas"]["Stream"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recipe"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+        };
+    };
+    SkipPhoto: {
+        parameters: {
+            query: {
+                version: number | string;
+            };
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+            };
+            path: {
+                id: string;
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recipe"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+        };
+    };
+    ReadPhoto: {
+        parameters: {
+            query?: {
+                original?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["Stream"];
+                    "image/png": components["schemas"]["Stream"];
+                    "image/webp": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

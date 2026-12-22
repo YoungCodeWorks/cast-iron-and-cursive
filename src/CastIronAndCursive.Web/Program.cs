@@ -15,6 +15,7 @@ if (migrateOnly && !hasDatabase)
     throw new InvalidOperationException("Configure ConnectionStrings:cookbook before applying migrations.");
 var preview = !export && hasDatabase && FamilyModule.UsePreview(builder);
 builder.Services.AddCookbookApi(preview);
+builder.Services.AddRecipePhotos();
 if (export)
     builder.Services.AddDbContext<DbContext, CookbookDbContext>(options => options.UseNpgsql());
 else if (hasDatabase)
@@ -37,7 +38,7 @@ if (hasDatabase && !export)
     var db = scope.ServiceProvider.GetRequiredService<CookbookDbContext>();
     if (migrateOnly)
     {
-        await db.Database.MigrateAsync();
+        await db.ApplyMigrationsAsync();
         return;
     }
     if ((await db.Database.GetPendingMigrationsAsync()).Any())

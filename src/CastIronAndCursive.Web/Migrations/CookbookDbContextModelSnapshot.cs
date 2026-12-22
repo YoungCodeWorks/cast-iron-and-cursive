@@ -16,7 +16,7 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222061351_InitialCookbook";
+    public override string LastMigrationId => "20261222153551_RecipePhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -160,6 +160,10 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("section");
 
+                b.Property<Guid?>("SkippedUploadId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("skipped_upload_id");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasColumnType("text")
@@ -189,6 +193,10 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("title");
 
+                b.Property<Guid?>("UploadId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("upload_id");
+
                 b.Property<string>("Yield")
                     .IsRequired()
                     .HasColumnType("text")
@@ -212,6 +220,52 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("recipe_revisions_status_check", "status IN ('draft', 'pending', 'approved', 'returned', 'archived')");
 
                         t.HasCheckConstraint("recipe_revisions_version_check", "version > 0");
+                    });
+            });
+
+        modelBuilder.Entity("CastIronAndCursive.Recipes.RevisionPhoto", b =>
+            {
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("family_id");
+
+                b.Property<Guid>("RecipeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recipe_id");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.Property<Guid>("PhotoId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("photo_id");
+
+                b.Property<string>("Caption")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("caption");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.HasKey("FamilyId", "RecipeId", "Version", "PhotoId");
+
+                b.HasIndex("FamilyId", "RecipeId", "Version", "Position")
+                    .IsUnique();
+
+                b.ToTable("revision_photos", t =>
+                    {
+                        t.HasCheckConstraint("photo_kind", "kind IN ('card', 'dish', 'family')");
+
+                        t.HasCheckConstraint("photo_position", "position BETWEEN 0 AND 11");
                     });
             });
 
@@ -239,6 +293,20 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("FamilyId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("CastIronAndCursive.Recipes.RevisionPhoto", b =>
+            {
+                b.HasOne("CastIronAndCursive.Recipes.RecipeRevision", null)
+                    .WithMany("Photos")
+                    .HasForeignKey("FamilyId", "RecipeId", "Version")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("CastIronAndCursive.Recipes.RecipeRevision", b =>
+            {
+                b.Navigation("Photos");
             });
 #pragma warning restore 612, 618
     }

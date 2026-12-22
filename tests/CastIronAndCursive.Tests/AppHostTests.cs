@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Xunit;
 
-public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixture>
+public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixture>
 {
     private sealed class BrowserFactAttribute : FactAttribute
     {
@@ -50,7 +50,7 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
     {
         await using var first = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
         await using var second = CookbookFixture.OpenDatabase(fixture.EmptyDatabase);
-        await Task.WhenAll(first.Database.MigrateAsync(), second.Database.MigrateAsync());
+        await Task.WhenAll(first.ApplyMigrationsAsync(), second.ApplyMigrationsAsync());
         Assert.Empty(await first.Database.GetPendingMigrationsAsync());
 
         await first.GetService<IMigrator>().MigrateAsync(Migration.InitialDatabase);

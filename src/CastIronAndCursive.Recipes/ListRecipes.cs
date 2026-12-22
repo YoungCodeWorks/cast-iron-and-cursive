@@ -20,17 +20,11 @@ internal static class ListRecipes
         var member = await currentMember.GetAsync(context, token);
         if (member is null) return RecipeError.Result(401, "Sign in to view the cookbook.");
 
-        var revisions = db.Set<RecipeRevision>().AsNoTracking().Where(r => r.FamilyId == member.FamilyId);
-        var approved = Latest(revisions.Where(r => r.Status == "approved"));
-        var editable = Latest(revisions)
-            .Where(r => r.SubmitterId == member.Id || (member.CanReview && r.Status == "pending"));
-        var visible = approved.Select(r => new { Revision = r, Published = true })
-            .Concat(editable.Select(r => new { Revision = r, Published = false }));
         var query =
-            from item in visible
+            from item in RecipeRows.Visible(db, member)
             join submitter in MemberQueries.NamesForFamily(db, member.FamilyId) on item.Revision.SubmitterId equals submitter.Id
             orderby item.Revision.ChangedAt, item.Revision.RecipeId
-            select new { item.Revision, item.Published, submitter.Name };
+            select new { item.Revision, item.Published, item.Editable, submitter.Name };
 
         var published = new List<Recipe>();
         var mine = new List<Recipe>();
@@ -38,17 +32,11 @@ internal static class ListRecipes
         await foreach (var row in query.AsAsyncEnumerable().WithCancellation(token))
         {
             var recipe = RecipeRows.Read(row.Revision, row.Name);
-            if (row.Published)
-            {
-                published.Add(recipe);
-                continue;
-            }
+            if (row.Published) published.Add(recipe);
+            if (!row.Editable) continue;
             if (row.Revision.SubmitterId == member.Id) mine.Add(recipe);
             if (member.CanReview && recipe.Status == "pending") pending.Add(recipe);
         }
         return Results.Ok(new RecipeCollection(published, mine, pending));
     }
-
-    private static IQueryable<RecipeRevision> Latest(IQueryable<RecipeRevision> revisions) =>
-        revisions.Where(r => !revisions.Any(newer => newer.RecipeId == r.RecipeId && newer.Version > r.Version));
 }

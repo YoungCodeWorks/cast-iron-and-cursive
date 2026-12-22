@@ -11,7 +11,8 @@ internal sealed record RecipeChange(
     [property: AllowedValues("save", "submit", "approve", "return", "archive")] string Action,
     string? Reason = null, string? Title = null, string? Author = null,
     string? Section = null, string? Ingredients = null, string? Directions = null,
-    string? Yield = null, string? Temperature = null, string? Timing = null, string? Story = null);
+    string? Yield = null, string? Temperature = null, string? Timing = null, string? Story = null,
+    RecipePhoto[]? Photos = null);
 
 internal static class ChangeRecipe
 {
@@ -20,7 +21,9 @@ internal static class ChangeRecipe
             .WithName(nameof(ChangeRecipe))
             .WithSummary("Save or submit your recipe, or review a pending submission as an organizer.")
             .WithDescription("Use a new UUID and version 0 to create a recipe. For edits, send the latest version. " +
-                "Omitted fields retain their current values. Returning a submission requires a reason.")
+                "Omitted fields retain their current values. Send photos in display order using existing IDs only. " +
+                "A title and card photo are enough to submit. Approval requires ingredients and directions. " +
+                "Returning a submission requires a reason.")
             .Accepts<RecipeChange>("application/json")
             .Produces<Recipe>()
             .Produces<RecipeError>(400)
@@ -94,13 +97,22 @@ internal static class ChangeRecipe
                 change.Yield ?? previous?.Yield ?? "",
                 change.Temperature ?? previous?.Temperature ?? "",
                 change.Timing ?? previous?.Timing ?? "",
-                change.Story ?? previous?.Story ?? "");
+                change.Story ?? previous?.Story ?? "",
+                change.Photos ?? previous?.Photos ?? []);
+
+        if (next.Photos.Length > 12 || next.Photos.Any(p => p is null ||
+            p.Kind is not ("card" or "dish" or "family") || p.Caption is null ||
+            p.Caption.Length > 300 || p.Caption.Contains('\0') ||
+            previous?.Photos.Any(existing => existing.Id == p.Id) != true) ||
+            next.Photos.DistinctBy(p => p.Id).Count() != next.Photos.Length)
+            return RecipeError.Result(400, "Use each attached photo once with a valid type and caption.");
 
         if (status is "pending" or "approved")
         {
-            if (string.IsNullOrWhiteSpace(next.Title) || string.IsNullOrWhiteSpace(next.Ingredients)
-                || string.IsNullOrWhiteSpace(next.Directions))
-                return RecipeError.Result(400, "Include a title, ingredients and directions.");
+            if (string.IsNullOrWhiteSpace(next.Title)) return RecipeError.Result(400, "Include a title.");
+            var cardSubmission = status == "pending" && next.Photos.Any(p => p.Kind == "card");
+            if (!cardSubmission && (string.IsNullOrWhiteSpace(next.Ingredients) || string.IsNullOrWhiteSpace(next.Directions)))
+                return RecipeError.Result(400, "Include ingredients and directions.");
             if (string.IsNullOrWhiteSpace(next.Author)) next = next with { Author = submitter };
             if (string.IsNullOrWhiteSpace(next.Section)) next = next with { Section = "Other" };
         }
@@ -115,10 +127,11 @@ internal static class ChangeRecipe
         return await AppendAsync(db, member, submitterId, next, token) ? Results.Ok(next) : Conflict();
     }
 
-    private static IResult Conflict() => RecipeError.Result(409, "This recipe has changed. Reload to see the latest version.");
+    internal static IResult Conflict() => RecipeError.Result(409, "This recipe has changed. Reload to see the latest version.");
 
-    private static async Task<bool> AppendAsync(
-        DbContext db, Member member, Guid submitterId, Recipe recipe, CancellationToken token)
+    internal static async Task<bool> AppendAsync(
+        DbContext db, Member member, Guid submitterId, Recipe recipe, CancellationToken token,
+        Guid? uploadId = null, Guid? skippedUploadId = null)
     {
         db.Add(new RecipeRevision
         {
@@ -137,7 +150,13 @@ internal static class ChangeRecipe
             Yield = recipe.Yield,
             Temperature = recipe.Temperature,
             Timing = recipe.Timing,
-            Story = recipe.Story
+            Story = recipe.Story,
+            UploadId = uploadId,
+            SkippedUploadId = skippedUploadId,
+            Photos = recipe.Photos.Select((p, position) => new RevisionPhoto
+            {
+                PhotoId = p.Id, Position = position, Kind = p.Kind, Caption = p.Caption
+            }).ToList()
         });
         try
         {
