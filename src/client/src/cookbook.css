@@ -1,41 +1,17 @@
-.workspace { container-type: inline-size }
-header { background: var(--paper); border-bottom: 1px solid #cab69b }
-.masthead, .account, nav, .index-heading, .sections, .inline, .actions, .directory li, dl {
+.workspace {
+  container-type: inline-size;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .65rem;
+  flex-direction: column;
 }
-.masthead, .workspace main {
-  max-width: 70rem;
-  margin: auto;
-  padding-inline: min(4cqw, 2.75rem);
-}
-.masthead { padding-block: .8rem; gap: .5rem clamp(.7rem, 1.7cqw, 1.25rem) }
-.masthead h1 { font-size: clamp(1.25rem, 2.5cqw, 1.7rem); margin-right: auto }
-.masthead h1 button {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  letter-spacing: -.045em;
-}
-.masthead .skillet { width: 3rem; height: auto; flex: none }
-nav { gap: clamp(.65rem, 1.6cqw, 1.3rem); margin-right: auto }
-nav button, .sections button {
-  font-size: .9rem;
-  position: relative;
-  color: var(--ink);
-}
-nav button:hover, nav [aria-current], .sections button:hover, .sections [aria-pressed=true] {
-  color: var(--brick);
-}
-nav [aria-current]::after, .sections [aria-pressed=true]::after {
+.workspace::before, .workspace::after { flex: none }
+.masthead { gap: .5rem clamp(.75rem, 1.5cqw, 1.25rem) }
+.masthead nav { margin-inline: auto; gap: clamp(.8rem, 1.6cqw, 1.75rem) }
+.masthead nav button { position: relative; font-size: .975rem }
+.masthead [aria-current] { color: var(--brick) }
+.masthead [aria-current]::after {
   content: '';
   position: absolute;
-  inset: auto 0 -.8rem;
+  inset: auto 0 -1.35rem;
   height: 3px;
   background: currentColor;
 }
@@ -45,12 +21,12 @@ nav [aria-current]::after, .sections [aria-pressed=true]::after {
   margin-left: .35rem;
   background: #f3d4bf;
   color: #842e19;
-  font-size: .75rem;
+  font-size: .8rem;
   border-radius: 1rem;
 }
 .add span:first-child { font-size: 1.2rem; line-height: 1; vertical-align: -.05em }
 .avatar {
-  background: #dfebeb;
+  background: var(--wash);
   border-color: #9fb7b9;
   color: var(--blue);
   width: 44px;
@@ -58,161 +34,185 @@ nav [aria-current]::after, .sections [aria-pressed=true]::after {
   padding: 0;
 }
 .account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   flex-basis: 100%;
   border-top: 1px solid var(--line);
-  padding-top: .6rem;
+  margin-top: .85rem;
+  padding-top: .65rem;
   gap: .35rem 1rem;
 }
-.account strong { margin-right: auto }
-.workspace main { padding-block: 1.4rem 3rem }
-.workspace .edition { margin-bottom: 1.3rem }
-.sheet { padding: clamp(1.15rem, 4cqw, 2.6rem) }
-.feature, .recipe-heading, .reading, .pair, .facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.account span { margin-right: auto; color: var(--muted) }
+.workspace main, .edition { width: var(--page-width); margin-inline: auto }
+.workspace main { flex: 1; padding-block: var(--gutter) }
+.edition {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   gap: 1rem;
+  padding-block: 1rem;
+  color: var(--muted);
+  font-size: .9rem;
 }
-.feature, .recipe-heading { align-items: center }
-.feature { margin-top: 2rem; padding: 1.5rem clamp(1.5rem, 5cqw, 3.75rem) }
-.feature .byline { font-size: clamp(1.55rem, 3cqw, 2rem); transform: rotate(-2deg) }
-.feature h2 { font-size: clamp(2rem, 4.6cqw, 3.2rem); line-height: 1.04; letter-spacing: -.045em }
-.feature button { margin-top: 1.2rem }
-.feature .illustration { max-width: 24rem; justify-self: center }
-.index-heading { justify-content: space-between; margin: 1.5rem 0 1rem }
-.index-heading h2 { font-size: 2rem }
-.sections { gap: .25rem }
-.sections button { padding-inline: .6rem }
-.sections [aria-pressed=true]::after { inset: auto 10% 4px; height: 2px; transform: rotate(-2deg) }
-.empty { text-align: center }
-.empty .illustration { width: min(100%, 11rem); margin: auto }
+.edition span:first-child { font: var(--script); color: var(--pen); font-size: 1.4rem }
+.feature {
+  display: grid;
+  grid-template-columns: 50% 44%;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 3%;
+  margin-block: .5rem calc(var(--gutter) + .75rem);
+}
+.feature h2 {
+  font-size: clamp(2.6rem, 5.2cqw, 4.5rem);
+  line-height: 1.03;
+  letter-spacing: -.045em;
+}
+.memory {
+  margin: 1.15rem 0 0;
+  max-width: 42ch;
+  font-size: clamp(1rem, 1.5cqw, 1.2rem);
+  color: var(--muted);
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.feature-actions, .feature-actions span {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.feature-actions { flex-wrap: wrap; gap: .8rem 1.6rem; margin-top: 1.65rem }
+.feature-actions button { padding: .9rem 1.35rem }
+.feature-actions span { color: var(--muted) }
+.feature-actions span svg { width: 1.25rem; flex: none }
+.feature figure { margin: 0; width: min(100%, 28rem); justify-self: center; text-align: center }
+.feature .dish { max-height: 18rem; aspect-ratio: 3 / 2; margin-bottom: .75rem }
+.feature .dish-caption { margin-top: .15rem }
+.collection {
+  margin-inline: calc(50% - 50cqw);
+  padding: var(--gutter) calc(50cqw - 50%) calc(var(--gutter) + .75rem);
+}
+.collection:last-child { margin-bottom: calc(-1 * var(--gutter)) }
+.index-heading, .sections {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.index-heading { margin-bottom: 1.5rem; gap: 1rem 2.5rem }
+.index-heading h2 { color: var(--blue); font-size: clamp(2rem, 3.2cqw, 2.7rem) }
+.sections button { border: 1px solid transparent; padding-inline: .85rem; color: var(--blue); background: transparent }
+.sections button:hover { border-color: var(--stitch) }
+.sections [aria-pressed=true] { background: var(--blue); color: white }
+.recipe-search { margin-left: auto; position: relative; width: min(100%, 17rem) }
+.recipe-search svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: .9rem;
+  width: 1.25rem;
+  color: var(--pen);
+  pointer-events: none;
+}
+.recipe-search input {
+  width: 100%;
+  padding-left: 2.7rem;
+  background: #fffef9;
+  border-color: #90a8b4;
+}
+.empty { text-align: center; padding-block: var(--gutter) }
+.empty .illustration { width: min(100%, 14rem); margin: auto }
+.empty [role=status] { border: none }
 .cards {
   display: grid;
-  gap: 1.2rem;
+  gap: clamp(1rem, 2.2cqw, 2rem);
   grid-template-columns: repeat(3, 1fr);
 }
 .cards button {
   display: flex;
   flex-direction: column;
-  text-align: left;
-  gap: .45rem;
-  padding: 1rem 1.1rem;
+  align-items: center;
+  gap: .5rem;
+  padding: 1.2rem 1.2rem 1.5rem;
+  background: var(--linen);
   color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
 }
-.cards button:hover { border-color: var(--brick); box-shadow: 0 5px 12px #5d3a1424 }
-.cards .illustration { width: min(100%, 14rem); margin: 0 auto .1rem }
-.cards .section {
-  padding-block: .4rem;
-  border-bottom: 1px solid var(--line);
-  width: 100%;
-}
-.cards .section::after { content: '→'; float: right; font: 1rem/1 system-ui }
-.cards strong { font-size: clamp(1.3rem, 2.45cqw, 1.65rem) }
-.cards .byline { font-size: 1.4rem; margin: auto 0 0 }
+.cards button:hover { border-color: var(--brick) }
+.cards button:hover .recipe-title { color: var(--brick) }
+.cards img { height: clamp(9rem, 13cqw, 12rem); margin-bottom: .5rem }
+.cards .illustration { object-fit: contain }
+.cards .section { font-size: .9rem }
+.recipe-title { font-size: clamp(1.4rem, 2.1cqw, 1.85rem) }
+.cards .byline { font-size: 1.45rem; margin: 0 }
 .stamp {
-  align-self: flex-start;
-  border: 1px solid currentColor;
-  transform: rotate(-2deg);
-  padding: .2rem .5rem;
-}
-.back { margin: -.65rem 0 .5rem }
-.recipe-heading { grid-template-columns: 3fr 2fr; margin-bottom: 1.6rem }
-.recipe-heading .illustration { max-width: 17rem; justify-self: center }
-.recipe-heading h2 { margin: .4rem 0 .9rem }
-.credit, .hint, small { color: #625346 }
-.credit, .hint { margin: .45rem 0; font-size: .95rem }
-dl { margin: 1.4rem 0; background: #f4ead4; padding: .85rem 1rem; gap: .5rem 2rem }
-dd { margin: 0; font-weight: 600 }
-article section p, .slip p { white-space: pre-wrap; line-height: 1.7 }
-.reading { grid-template-columns: 2fr 3fr; gap: 2.5rem; font-size: 1.1rem }
-.reading h3, .slip h3 { margin-top: 0; color: var(--brick) }
-.reading p { margin: 0 }
-.reading section:first-child p {
-  line-height: 2;
-  background: repeating-linear-gradient(transparent 0 calc(2em - 1px), #d5d9d0 calc(2em - 1px) 2em);
-}
-details { margin: .4rem 0 }
-main > .section { margin-bottom: .75rem }
-summary { cursor: pointer; color: var(--blue); padding-block: .65rem; min-height: 44px }
-fieldset, .inline {
-  border: 0;
-  padding: 1.3rem 0 0;
-  margin: 1.2rem 0 0;
-  border-top: 4px double #ae634b;
-}
-.pair, .facts { row-gap: 0 }
-.facts { grid-template-columns: repeat(4, 1fr) }
-label { display: block; font-weight: 600; margin-bottom: 1rem }
-input, textarea {
-  display: block;
-  min-height: 44px;
+  margin-top: auto;
+  padding-top: .45rem;
+  border-top: 1px solid var(--line);
   width: 100%;
-  color: var(--ink);
-  font-weight: 400;
-  background: #fffef8;
-  margin-top: .3rem;
-  border: 1px solid #a4907b;
-  border-radius: 5px;
-  padding: .58rem .75rem;
+  color: var(--brick);
+  font-size: .9rem;
 }
-textarea { resize: vertical }
-textarea[name=title] { field-sizing: content; min-height: 2.85rem }
-.inline { align-items: flex-end }
-.inline label { flex: 1 1 14rem; margin-bottom: 0 }
-.directory { list-style: none; padding: 0 }
-.directory li { justify-content: space-between; padding: 1rem 0; border-top: 1px solid var(--line) }
-.directory strong { font: 600 1.2rem/1.2 var(--title) }
-small { display: block; margin-top: .25rem; font-size: .9rem }
-.slip { background: #eef3ee; border-left: 3px solid #698895; padding: 1.1rem; margin-block: 1.5rem }
-.slip p:last-child { margin-bottom: 0 }
-.slip .inline { border: 0; padding: 0; margin: 0 }
-
-@container (max-width: 59rem) {
-  .masthead { padding-block: .55rem 0; gap: .3rem .7rem }
-  nav { order: 1; flex-basis: 100%; justify-content: space-between; gap: .25rem }
-  nav [aria-current]::after { bottom: 0 }
-  .cards { grid-template-columns: repeat(2, 1fr); gap: .9rem }
+@container (max-width: 65rem) {
+  .masthead { padding-block: .8rem 0; gap: .3rem .7rem; reading-flow: flex-visual }
+  .masthead h1 { margin-right: auto }
+  .masthead nav { order: 1; flex-basis: 100%; justify-content: center; gap: 2rem }
+  .masthead [aria-current]::after { bottom: 0 }
+  .index-heading { gap: .8rem 1.3rem }
+  .feature { padding-inline: 0; grid-template-columns: 51% 46% }
+  .recipe-search { width: 14rem }
 }
-@container (max-width: 45rem) {
-  .reading, .pair { grid-template-columns: 1fr }
-  .reading { gap: 1.6rem; font-size: 1.05rem }
-  .facts { grid-template-columns: repeat(2, 1fr) }
-  .actions button { padding-inline: .75rem }
-  .sections button { padding-inline: .45rem }
-  .index-heading { gap: .2rem; margin: 1.2rem 0 .6rem }
-  textarea { max-height: 9rem }
+@container (max-width: 51rem) {
+  .index-heading { reading-flow: flex-visual }
+  .cards { grid-template-columns: repeat(2, 1fr) }
+  .sections { order: 1; flex-basis: 100%; gap: .25rem }
+  .sections button { padding-inline: .7rem }
+  .feature-actions { gap: .5rem .95rem; margin-top: 1.2rem }
+  .feature-actions button { padding: .7rem .9rem }
 }
-@container (max-width: 35rem) {
+@container (max-width: 40rem) {
   .masthead { gap: .25rem .5rem }
   .masthead h1 { font-size: clamp(1.1rem, 5.2cqw, 1.35rem) }
-  .masthead h1 button { gap: .3rem }
-  .masthead .skillet { width: 2.25rem }
+  .brand button { gap: .3rem }
   .add { padding: .5rem .6rem; font-size: .9rem }
   .extra { display: none }
-  nav button { font-size: .84rem; padding-inline: 0 }
+  .masthead nav { justify-content: space-around; gap: .25rem }
+  .masthead nav button { font-size: .9rem; padding-inline: 0 }
   .count { margin-left: .2rem }
-  .workspace main { padding-block: 1rem 2rem }
-  .feature, .recipe-heading, .cards { grid-template-columns: 1fr }
-  .feature { text-align: center; padding: 1.4rem; gap: .1rem }
-  .feature h2 { font-size: clamp(1.7rem, 8cqw, 2rem) }
-  .feature button { margin-top: .7rem }
-  .feature .illustration, .recipe-heading .illustration { grid-row: 1; width: min(75%, 14rem) }
-  .index-heading h2 { font-size: 1.75rem }
+  .feature { grid-template-columns: 1fr; text-align: center; gap: 1rem; margin-top: 0 }
+  .feature h2 { font-size: clamp(2.05rem, 9cqw, 2.7rem) }
+  .feature figure { grid-row: 1; max-width: 15rem }
+  .feature-actions { justify-content: center; gap: .8rem 1rem }
+  .memory { font-size: 1rem; margin: .6rem auto 0 }
+  .collection { padding-block: 1.6rem }
+  .index-heading { gap: .7rem .5rem; margin-bottom: .9rem }
+  .index-heading h2 { font-size: clamp(1.7rem, 7cqw, 2rem) }
+  .recipe-search { width: 49% }
+  .recipe-search input { padding-inline: 2.1rem .35rem }
+  .recipe-search svg { left: .6rem; width: 1.1rem }
+  .cards { grid-template-columns: 1fr; gap: .85rem }
   .cards button {
     display: grid;
     grid-template-columns: 32% 1fr;
     gap: .25rem .8rem;
-    align-items: center;
-    padding: .8rem;
+    text-align: left;
+    padding: .9rem;
   }
-  .cards .illustration { grid-row: 1 / 4; margin: auto }
-  .cards .section { padding-top: 0 }
+  .cards img { grid-area: 1 / 1 / 4; height: auto; margin: 0 }
+  .recipe-title { font-size: clamp(1.25rem, 5.2cqw, 1.55rem) }
   .cards .byline { font-size: 1.3rem }
-  .stamp { grid-column: 2; justify-self: start }
-  dl { justify-content: space-around; gap: .7rem; padding: .7rem }
+  .stamp { grid-column: 2 }
 }
-@container (max-width: 21rem) {
-  .masthead h1 { flex-basis: 100% }
-  .add { margin-right: auto }
-  .extra { display: inline }
-  .facts { grid-template-columns: 1fr }
+@container (max-width: 23rem) {
+  .masthead { column-gap: .35rem }
+  .add { padding-inline: .35rem }
+  .recipe-search { width: 100% }
+  .masthead nav button { font-size: .825rem }
+  .masthead .brand { font-size: 1rem }
+  .masthead .skillet { width: 1.65em }
 }

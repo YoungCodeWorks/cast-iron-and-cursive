@@ -135,7 +135,7 @@ export function PhotoEditor({ id, version, photos, setUploadState, onDirty, upda
     }
   }
 
-  return <section className="photo-editor" aria-label="Recipe photos">
+  return <section className="photo-editor stitched" aria-label="Recipe photos">
     <div className="photo-tools">
       <div>
         <h3>Photos <small>Optional</small></h3>

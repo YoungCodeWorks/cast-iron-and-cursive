@@ -40,13 +40,15 @@ dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1
 npm --prefix tests/browser test
 ```
 
-Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) and [local preview](features/preview.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the cover](features/cover.md) on the standalone frontend and verifies proxying to a separately published API. Run `dotnet test CastIronAndCursive.slnx` alone for a fast API check with mobile browsers skipped.
+Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) and [local preview](features/preview.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the landing page](features/cover.md) on the standalone frontend and verifies proxying to a separately published API. Run `dotnet test CastIronAndCursive.slnx` alone for a fast API check with mobile browsers skipped.
 
 ## Evidence
 
+For [cookbook browsing](features/preview.md), exercise search, filtering, return from the reader and the empty state. Inspect the same recipe at phone and desktop widths.
+
 For [recipe photos](features/photos.md), inspect the retry, entry and both review images in each family run. Confirm the test stack’s SeaweedFS container exits alongside PostgreSQL.
 
-Inspect `artifacts/browser/cover-*/`, `artifacts/preview/preview-*/` and `artifacts/family/family-*/` after the run. Compare the cover PNGs and accessibility snapshots against each device's navigation record. Check the family's saved changes from the reader session and compare the fractions in the two published revisions. Retain the test summaries, actual result and any uncovered paths. Copy evidence you want to keep before another run. Omit tokens, invitation links and cookies from shared evidence.
+Inspect `artifacts/browser/cover-*/`, `artifacts/preview/preview-*/` and `artifacts/family/family-*/` after the run. Inspect the sample recipe PNG and compare the landing page PNGs and accessibility snapshots against each device's navigation record. Check the family's saved changes from the reader session and compare the fractions in the two published revisions. Retain the test summaries, actual result and any uncovered paths. Copy evidence you want to keep before another run. Omit tokens, invitation links and cookies from shared evidence.
 
 ## Cleanup
 

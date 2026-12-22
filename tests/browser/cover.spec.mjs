@@ -82,9 +82,9 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
 
         const main = page.getByRole('main')
         await expect(main.getByRole('heading', { level: 1, name: 'Cast Iron & Cursive', exact: true })).toBeVisible()
-        await expect(main.getByText('Family cookbook', { exact: true })).toBeVisible()
-        await expect(main.getByText('Recipes worth passing down', { exact: true })).toBeVisible()
-        await expect(main.locator('img')).toHaveCount(2)
+        await expect(main.getByRole('heading', { name: 'Recipes worth passing down.' })).toBeVisible()
+        await expect(main.getByRole('figure', { name: "Mammaw Arlene's Peach Cobbler", exact: true })).toBeVisible()
+        await expect(main.locator('img:visible')).toHaveCount(2)
         await main.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
         await page.evaluate(() => document.fonts.ready)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -92,9 +92,35 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
         const type = await page.evaluate(() => performance.getEntriesByType('navigation')[0].type)
         expect(type).toBe(action)
         navigation.push({ type, url: response.url(), status: response.status() })
-        await page.screenshot({ path: info.outputPath(`${action}.png`), fullPage: true })
+        await page.screenshot({ path: info.outputPath(`${action}.png`), fullPage: true, scale: 'css' })
         await writeFile(info.outputPath(`${action}.aria.yml`), await main.ariaSnapshot())
       }
+
+      const sample = page.getByRole('button', { name: 'View sample recipe' })
+      await sample.click()
+      const dialog = page.getByRole('dialog', { name: 'Skillet Cornbread' })
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByText('Recipe by Aunt June')).toBeVisible()
+      await expect(dialog.getByText('Submitted by Sam')).toBeVisible()
+      await expect(dialog.getByRole('listitem')).toHaveText([
+        '1 cup cornmeal', '1 cup flour', '1 tbsp baking powder', '½ tsp salt',
+        '1 cup milk', '1 egg', '¼ cup melted butter',
+      ])
+      await expect(dialog).toContainText('400°F')
+      await expect(dialog).toContainText('20–25 minutes')
+      expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await page.screenshot({ path: info.outputPath('sample.png'), scale: 'css' })
+      await page.keyboard.press('Escape')
+      await expect(sample).toBeFocused()
+      await sample.click()
+      await dialog.getByText(/June always saved/).scrollIntoViewIfNeeded()
+      await expect(dialog.getByText(/June always saved/)).toBeInViewport()
+      await dialog.getByRole('button', { name: 'Close sample recipe' }).click()
+      await expect(dialog).toBeHidden()
+      await page.getByRole('button', { name: 'FAQ' }).click()
+      await expect(page.getByRole('region', { name: 'Frequently asked questions' })).toBeFocused()
+      await page.getByText('Who can see my recipes?').click()
+      await expect(page.getByText(/Your drafts are private/)).toBeVisible()
 
       await writeFile(info.outputPath('navigation.json'), JSON.stringify({
         device, viewport: page.viewportSize(), pid, health: await health.text(),

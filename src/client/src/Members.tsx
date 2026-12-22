@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, useRequest, type Invitation, type Member } from './api'
+import { Illustration } from './Artwork'
 
 export function Members({ preview }: { preview: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
@@ -47,8 +48,14 @@ export function Members({ preview }: { preview: boolean }) {
 
   return (
     <>
-      <h2>Members</h2>
-      <form className="inline" onSubmit={event => { event.preventDefault(); run(() => issue()) }}>
+      <div className="sheet-heading">
+        <div>
+          <h2>Members</h2>
+          <p className="hint">Invite a relative to read the cookbook and contribute recipes.</p>
+        </div>
+        <Illustration />
+      </div>
+      <form className="inline stitched" onSubmit={event => { event.preventDefault(); run(() => issue()) }}>
         <label>Name<input required maxLength={100} value={name} onChange={e => setName(e.target.value)} /></label>
         <button className="primary" disabled={busy || !name.trim()}>Create invitation</button>
       </form>
@@ -64,11 +71,14 @@ export function Members({ preview }: { preview: boolean }) {
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       <h3>Family directory</h3>
-      <p>Replacing a link signs that member out on all devices. Revoking a link cancels an unused invitation.</p>
+      <p className="hint">Replacing a link signs that member out on all devices. Revoking a link cancels an unused invitation.</p>
       <ul className="directory">
         {members.map(member => (
           <li key={member.id}>
-            <div><strong>{member.name}</strong><small>{member.role}{member.linked && (preview ? ' · Sample profile' : ' · Google linked')}</small></div>
+            <div>
+              <strong>{member.name}</strong>
+              <small>{member.role}{member.linked && (preview ? ' (sample profile)' : ' (Google linked)')}</small>
+            </div>
             {!member.linked && member.role === 'contributor' &&
               <div className="actions">
                 <button disabled={busy} onClick={() => run(() => issue(member))}>Replace link</button>

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, useRequest, type Collection, type Member, type Recipe, type RecipeChange } from './api'
-import { Illustration, peachCobbler } from './Artwork'
+import { Book, DishCaption, Illustration, peachCobbler } from './Artwork'
 import { Gallery, PhotoEditor, type UploadState } from './Photos'
+import './reader.css'
 
 type Page = keyof Collection | 'add'
 type Navigation = (next: Page, message?: string) => void
@@ -25,29 +26,33 @@ function Dish({ recipe }: { recipe: Recipe }) {
 
 function RecipePage({ recipe, back }: { recipe: Recipe; back: () => void }) {
   return (
-    <article className="sheet">
-      <button className="plain back" onClick={back}><span aria-hidden="true">← </span>Back to recipes</button>
+    <article className="recipe-reader" aria-labelledby="recipe-title">
+      <div className="recipe-return">
+        <button autoFocus className="plain" onClick={back}><span aria-hidden="true">← </span>Back to recipes</button>
+        {recipe.section && <span className="section">{recipe.section}</span>}
+      </div>
       <div className="recipe-heading">
+        <h2 id="recipe-title">{recipe.title}</h2>
         <div>
-          <p className="section">{recipe.section}</p>
-          <h2>{recipe.title}</h2>
           {recipe.author && <p className="byline">Recipe by {recipe.author}</p>}
           <p className="credit">Submitted by {recipe.submitter}</p>
         </div>
         <Dish recipe={recipe} />
       </div>
       {recipe.reason && <p className="slip">{recipe.reason}</p>}
-      {(recipe.yield || recipe.timing || recipe.temperature) && <dl>
+      {(recipe.yield || recipe.timing || recipe.temperature) && <dl className="stitched">
         {recipe.yield && <div><dt>Yield</dt><dd>{recipe.yield}</dd></div>}
         {recipe.timing && <div><dt>Timing</dt><dd>{recipe.timing}</dd></div>}
         {recipe.temperature && <div><dt>Temperature</dt><dd>{recipe.temperature}</dd></div>}
       </dl>}
-      <div className="reading">
-        <section><h3>Ingredients</h3><p>{recipe.ingredients}</p></section>
-        <section><h3>Directions</h3><p>{recipe.directions}</p></section>
-      </div>
-      {recipe.story && <section className="slip"><h3>Family story</h3><p>{recipe.story}</p></section>}
-      {!!recipe.photos?.length && <Gallery id={recipe.id} photos={recipe.photos} />}
+      {(recipe.ingredients || recipe.directions) && <div className="reading">
+        {recipe.ingredients && <section className="ingredients"><h3>Ingredients</h3><p>{recipe.ingredients}</p></section>}
+        {recipe.directions && <section><h3>Directions</h3><p>{recipe.directions}</p></section>}
+      </div>}
+      {(recipe.story || !!recipe.photos?.length) && <div className="recipe-sources">
+        {recipe.story && <section className="family-story"><h3>Family story</h3><p>{recipe.story}</p></section>}
+        {!!recipe.photos?.length && <Gallery id={recipe.id} photos={recipe.photos} />}
+      </div>}
     </article>
   )
 }
@@ -90,9 +95,11 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
       const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') as Decision | null
       if (action && uploadState === 'idle') run(() => write(form, action))
     }}>
-      <h2>{reviewing ? 'Review recipe' : recipe ? 'Edit recipe' : 'Add recipe'}</h2>
-      <p className="credit">Submitted by {recipe?.submitter ?? member.name}</p>
-      {!reviewing && <p className="hint">Add a title and a recipe card, or type the ingredients and directions. You can save a draft at any time.</p>}
+      <div className="sheet-heading">
+        <h2>{reviewing ? 'Review recipe' : recipe ? 'Edit recipe' : 'Add recipe'}</h2>
+        <p className="byline">Submitted by {recipe?.submitter ?? member.name}</p>
+      </div>
+      {!reviewing && <p className="hint">Give the recipe a title, then add a photo of the card or type the ingredients and directions. You can save a draft at any time.</p>}
       {reviewing && (!recipe?.ingredients.trim() || !recipe.directions.trim()) &&
         <p className="slip">Check the card and fill in the missing recipe text before approval. Return it for clarification if anything is unclear.</p>}
       {recipe?.reason && <div className="slip"><strong>Organizer’s note</strong><p>{recipe.reason}</p></div>}
@@ -104,7 +111,7 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
               setPhotos(next)
               setVersion(revision)
             }} />}
-        <div>
+        <div className="recipe-fields">
           <div className="pair">
             <label>Title<textarea name="title" required rows={1} maxLength={200} defaultValue={recipe?.title} /></label>
             <label>Recipe by<input name="author" maxLength={200} defaultValue={recipe?.author ?? member.name} /></label>
@@ -149,6 +156,36 @@ function Editor({ recipe, reviewing, member, navigate, onDirty }: {
   )
 }
 
+function pickFeaturedRecipe(rows: Recipe[]) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i].photos?.some(photo => photo.kind === 'dish')) return rows[i]
+  }
+  return rows.find(r => peachCobbler.test(r.title)) ?? rows.at(-1)
+}
+
+function FeaturedRecipe({ recipe, open }: { recipe: Recipe; open: () => void }) {
+  return <section className="feature" aria-label="Featured recipe">
+    <div>
+      <h2>{recipe.title}</h2>
+      {recipe.story && <p className="memory">{recipe.story}</p>}
+      <div className="feature-actions">
+        <button id="featured-recipe" className="primary" onClick={open}><Book /> View recipe</button>
+        {recipe.timing && <span>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" />
+            <path d="M16 8v9l6 3" />
+          </svg>
+          {recipe.timing}
+        </span>}
+      </div>
+    </div>
+    <figure>
+      <Dish recipe={recipe} />
+      <DishCaption>{recipe.author ? `Recipe by ${recipe.author}` : `Submitted by ${recipe.submitter}`}</DishCaption>
+    </figure>
+  </section>
+}
+
 function RecipeIndex({ rows, mine, open, selected }: {
   rows: Recipe[]
   mine: boolean
@@ -156,47 +193,68 @@ function RecipeIndex({ rows, mine, open, selected }: {
   selected?: Recipe
 }) {
   const [section, setSection] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const returnTo = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!selected && returnTo.current) {
+      document.getElementById(returnTo.current)?.focus()
+      returnTo.current = null
+    }
+  }, [selected])
+  function view(recipe: Recipe, trigger: string) {
+    returnTo.current = trigger
+    open(recipe)
+  }
   if (selected) return <RecipePage recipe={selected} back={() => open()} />
   const sections = [...new Set(rows.map(r => r.section))].sort((a, b) => a.localeCompare(b))
-  const featured = rows.find(r => peachCobbler.test(r.title))
-  const visible = section === null ? rows : rows.filter(r => r.section === section)
+  const query = search.trim().toLowerCase()
+  const visible = rows.filter(r => (section === null || r.section === section) &&
+    (!query || [r.title, r.author, r.submitter, r.ingredients].some(text => text.toLowerCase().includes(query))))
+  const featured = !mine && pickFeaturedRecipe(rows)
+
   return <>
-    {!mine && <section className="feature framed">
-      <div>
-        <p className="byline">From our kitchen <span aria-hidden="true">♡</span></p>
-        <h2>{featured?.title ?? 'Recipes worth passing down'}</h2>
-        {featured && <button onClick={() => open(featured)}>View recipe <span aria-hidden="true">→</span></button>}
+    {featured && <FeaturedRecipe key={featured.id} recipe={featured} open={() => view(featured, 'featured-recipe')} />}
+    <section className="collection stitched" aria-labelledby="index-title">
+      <div className="index-heading">
+        <h2 id="index-title">{mine ? 'My recipes' : 'Cookbook'}</h2>
+        {!mine && sections.length > 1 && <div className="sections" role="group" aria-label="Recipe sections">
+          <button aria-pressed={section === null} onClick={() => setSection(null)}>All</button>
+          {sections.map(value =>
+            <button key={value} aria-pressed={section === value} onClick={() => setSection(value)}>{value || 'Unfiled'}</button>
+          )}
+        </div>}
+        {rows.length > 0 && <label className="recipe-search">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="10"/><path d="m21 21 8 8"/></svg>
+          <input type="search" aria-label="Search recipes" placeholder="Search recipes" value={search}
+            onChange={event => setSearch(event.target.value)} />
+        </label>}
       </div>
-      <Illustration />
-    </section>}
-    <div className="index-heading">
-      <h2>{mine ? 'My recipes' : 'Cookbook'}</h2>
-      {!mine && sections.length > 1 && <div className="sections" role="group" aria-label="Recipe sections">
-        <button aria-pressed={section === null} onClick={() => setSection(null)}>All</button>
-        {sections.map(value =>
-          <button key={value} aria-pressed={section === value} onClick={() => setSection(value)}>{value || 'Unfiled'}</button>
-        )}
-      </div>}
-    </div>
-    {rows.length === 0 ? (
-      <div className="sheet empty">
-        <Illustration title="" />
-        <p className="byline">Every cookbook starts with one recipe.</p>
-        <p>{mine ? 'Save a draft or send a recipe for review.' : 'Approved recipes will appear here.'}</p>
-      </div>
-    ) : (
-      <div className="cards">
-        {visible.map(recipe => (
-          <button key={recipe.id} aria-label={recipe.title || 'Untitled recipe'} onClick={() => open(recipe)}>
-            <Dish recipe={recipe} />
-            <span className="section">{recipe.section || 'Unfiled'}</span>
-            <strong>{recipe.title || 'Untitled recipe'}</strong>
-            <span className="byline">By {recipe.author || recipe.submitter}</span>
-            {mine && <span className="stamp">{statuses[recipe.status]}</span>}
-          </button>
-        ))}
-      </div>
-    )}
+      {rows.length === 0 ? (
+        <div className="empty">
+          <Illustration />
+          <p className="byline">Every cookbook starts with one recipe.</p>
+          <p>{mine ? 'Save a draft or send a recipe for review.' : 'Approved recipes will appear here.'}</p>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="empty">
+          <p role="status">No recipes match your search.</p>
+          <button onClick={() => { setSearch(''); setSection(null) }}>Show all recipes</button>
+        </div>
+      ) : (
+        <div className="cards">
+          {visible.map(recipe => (
+            <button key={recipe.id} id={`recipe-${recipe.id}`} aria-label={recipe.title || 'Untitled recipe'}
+              onClick={event => view(recipe, event.currentTarget.id)}>
+              <Dish recipe={recipe} />
+              <span className="section">{recipe.section || 'Unfiled'}</span>
+              <strong className="recipe-title">{recipe.title || 'Untitled recipe'}</strong>
+              <span className="byline">{recipe.author ? `By ${recipe.author}` : `Submitted by ${recipe.submitter}`}</span>
+              {mine && <span className="stamp">{statuses[recipe.status]}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   </>
 }
 

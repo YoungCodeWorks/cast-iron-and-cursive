@@ -1,20 +1,23 @@
-# Open the family cookbook cover
+# Visit the family cookbook landing page
 
 ## Sub-features
 
-- Open the home page directly on a desktop or phone.
-- Reload the page with the same title, artwork, and caption.
+- Open the home page directly on a desktop or phone and reload it.
+- Read a sample recipe without signing in, learn how contributions work and expand answers about access.
+- Follow an invitation, enter a local preview or reopen the signed-in cookbook.
 
 ## How to get to it (user POV)
 
-Open the root URL of the web application. The cover should appear immediately without a login. Reload using the browser. No form submission or data change is expected.
+Open the web root. Choose **View sample recipe** to read Skillet Cornbread. Close with the close button or Escape. Choose **How it works** to see the contribution and review steps or **FAQ** to read about joining and privacy. These actions should leave any invitation link intact. In a signed-in session choose the masthead logo and **Open cookbook** to return without signing out.
 
 ## Driving it with Playwright
 
-Run `npm --prefix tests/browser test` at the repository root. In each device profile the harness navigates to `/`, then reloads. Check for the main landmark, the level-one heading “Cast Iron & Cursive”, “Family cookbook” and “Recipes worth passing down”. Both navigations must return 200 with no page errors or horizontal overflow.
+Run `npm --prefix tests/browser test` at the root. In each device profile check the main landmark, the level-one Cast Iron & Cursive heading, the “Recipes worth passing down.” headline and the handwritten cobbler caption. Both navigations must return 200 without page errors or horizontal overflow.
 
-In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml`, and examine `navigate.png` and `reload.png`. Check the skillet with a cursive C, the live title, the cobbler illustration and the handwritten caption inside the taped card. In a signed-in session, select the masthead logo and **Open cookbook** to return without signing out.
+In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml` and examine both PNGs. Check the skillet C, gingham trim and illustrated cobbler. In `sample.png` check Aunt June and Sam have separate credits, and ½ tsp salt and ¼ cup melted butter remain legible. Escape should return focus to the sample button. Expand the privacy answer after navigating to FAQ.
+
+Run the browser-enabled Aspire suite for invitation navigation, Google sign-in, keyboard access to the local profiles and the signed-in return. See [family](family.md) and [preview](preview.md).
 
 ## Gotchas
 
-Both illustrations are decorative and absent from the accessibility tree. A visible page title alone does not prove React rendered the cover. The standalone frontend can show this screen without an API. The proxy check starts a separate API with no database, verifies that its root returns 404 and checks the session through the frontend. Use the Aspire test for the database check.
+The standalone frontend needs no API for this page. The sample is fictional and independent of any family account. The proxy test starts a separate API without a database, verifies its root returns 404 and checks the session through the frontend. Use the Aspire test for the database check.

@@ -1,0 +1,78 @@
+# Development
+
+Run all commands from the repository root unless a step changes directories. To try the cookbook with sample recipes, start with Aspire. For a hosted cookbook, see [family access](access.md) and [deployment](deployment.md).
+
+## Start with Aspire
+
+Install the .NET 11 SDK, Node.js 24 or 26 with npm, and a running Docker engine for Linux containers. Use the Aspire 17 CLI for the commands below.
+
+```sh
+dotnet tool restore
+npm ci --prefix src/client
+dotnet build CastIronAndCursive.slnx
+aspire run
+```
+
+Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without the Aspire CLI. If your browser needs to trust the local dashboard certificate, follow the .NET development certificate instructions for your OS. Keep the dashboard login URL private.
+
+Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
+
+With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. See [Adding recipe photos](photos.md) for card uploads and file limits. Restarting the web process keeps your changes until the PostgreSQL container is removed.
+
+For a real family session, [configure the owner and Google sign-in](access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves the landing page and its fictional sample recipe.
+## Work on the API
+
+The [OpenAPI contract](openapi.json) describes the family and recipe operations. Open `/openapi/v1.json` on **api** for the current deployment. The sample profile adds a local sign-in route. Authenticate with a session cookie and send `X-Cast-Iron-Cursive: 1` on writes. A recipe change uses the last observed version, starting at zero. A 409 response means the caller needs to reload before trying again.
+
+Keep each feature's route, inputs, permissions, validation and data access together in its module. Family owns membership and sessions. Recipes checks access through `ICurrentMember` and joins Family's `MemberQueries.NamesForFamily` query to resolve submitter names in the same database call. Both modules run in one API process. PostgreSQL enforces family-scoped foreign keys. The API has no Node dependency.
+
+To review a contract change, regenerate the document and client types from the repository root. These commands work without starting a server or database.
+
+```sh
+dotnet run --project src/CastIronAndCursive.Web -- --openapi ../../docs/openapi.json
+npm --prefix src/client run contract
+```
+
+CI compares the deployed API document with the checked-in contract and checks the generated TypeScript. Review changes to all three together. Preserve compatibility for independently deployed clients.
+## Change the schema
+
+Edit the owning module's EF Core configuration in `FamilySchema` or `RecipeSchema`. The Database project combines these models in `CookbookDbContext`. Features query with LINQ and write through EF Core. Npgsql provides PostgreSQL connectivity. The bundle seeds sample data only when local preview is enabled.
+
+```sh
+dotnet tool restore
+dotnet ef migrations add DescribeTheChange --project src/CastIronAndCursive.Database
+dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database
+dotnet ef migrations script --idempotent --project src/CastIronAndCursive.Database -o artifacts/migrate.sql
+```
+
+Review the generated `Up`, `Down`, snapshot and SQL. If an unapplied migration needs correction, remove it with `dotnet ef migrations remove --project src/CastIronAndCursive.Database --offline`, fix the model and generate it again. Commit the migration and snapshot. Restart Aspire to rebuild and run the bundle.
+
+To build the executable separately, run `dotnet ef migrations bundle --project src/CastIronAndCursive.Database --output artifacts/efbundle --force`. On Windows, use `--output artifacts/efbundle.exe`. Run the resulting file with `ConnectionStrings__cookbook` set privately in its environment. The framework-dependent bundle requires the ASP.NET Core 11 Runtime (`Microsoft.AspNetCore.App`). Rerunning it applies only outstanding migrations.
+
+The initial migration targets an empty PostgreSQL database. For a local checkout that used the earlier SQL scripts, start a fresh disposable Aspire database. There is no conversion step for the old schema.
+## Verify a change
+
+```sh
+npm ci --prefix tests/browser
+cd tests/browser
+npx playwright install chromium webkit --only-shell
+cd ../..
+dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1
+npm --prefix tests/browser test
+```
+
+The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute for Google. It checks access across families, invitation races, and publication of revisions. With `CAST_IRON_AND_CURSIVE_BROWSER=1`, it also drives local preview and family sessions with Playwright using desktop Chromium, Pixel 5 Chromium and iPhone 13 WebKit emulation. Omit that flag for the API tests alone. The npm command tests a standalone publish on desktop and mobile Chromium. Inspect the evidence in `artifacts/preview/`, `artifacts/family/` and `artifacts/browser/`. Each suite replaces its own previous results.
+## Project layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/CastIronAndCursive.AppHost` | Local Aspire orchestration and resource dependencies |
+| `src/CastIronAndCursive.ServiceDefaults` | Health probes and OpenTelemetry |
+| `src/CastIronAndCursive.Database` | Shared EF Core context, migrations and preview seeding for the bundle |
+| `src/CastIronAndCursive.Web` | API composition and OpenAPI |
+| `src/CastIronAndCursive.Family` | Sessions, Google sign-in, members and invitations |
+| `src/CastIronAndCursive.Recipes` | Recipe lists, published reads, submissions and review |
+| `src/CastIronAndCursive.Frontend` | Static client hosting and same-origin proxy |
+| `src/client` | React, TypeScript and Vite, bundled by the frontend build |
+| `tests` | Aspire integration and Playwright browser checks |
+| [AGENTS.md](../AGENTS.md) | Contributor guidance and [project skills](../.agents/skills/) |
