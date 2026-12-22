@@ -1,0 +1,14 @@
+@import '@fontsource/fraunces/latin-600.css';
+@import '@fontsource/caveat/latin-500.css';
+@import './theme.css';
+@import './landing.css';
+
+.beta {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+}
+.beta .topline { justify-content: center; padding-block: 1.4rem }
+.beta aside { padding: 1.6rem; color: var(--blue); text-wrap: pretty }
+.beta h3 { margin: 0; font-size: clamp(1.25rem, 2vw, 1.5rem) }
+.beta aside p { margin: .65rem 0 0 }
+.beta .dish-caption { margin-top: .65rem }
