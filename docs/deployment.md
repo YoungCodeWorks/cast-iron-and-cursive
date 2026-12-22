@@ -2,7 +2,26 @@
 
 These instructions are for authorized deployments of Cast Iron & Cursive. See the [full license terms](../LICENSE).
 
-For automated releases from verified commits on `main`, follow the [release setup and recovery guide](releases.md).
+## Build directly on Railway
+
+Railway owns deployment. GitHub Actions verifies the repository and builds both images without Railway credentials. Keep automatic deployment disabled until the [beta security review](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34) is complete.
+
+Use two services with the repository root as the build context. Leave custom build and start commands empty. Set [`RAILWAY_DOCKERFILE_PATH`](https://docs.railway.com/builds/dockerfiles) separately on each service.
+
+| Service | Dockerfile path | Networking | Pre-deploy command |
+| --- | --- | --- | --- |
+| `api` | `/release/api/Dockerfile` | Private | `/app/efbundle` |
+| `frontend` | `/release/frontend/Dockerfile` | Public HTTPS | None |
+
+Set `/health` as the readiness check on both. The images listen on Railway's `PORT`. Both use non-root [Ubuntu Chiseled runtimes](https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md) without a shell. The API includes ICU and time-zone data. Run the [migration bundle directly before each API deployment](https://docs.railway.com/deployments/pre-deploy-command). A failed migration stops that deployment.
+
+When ready, give [Railway Agent](https://docs.railway.com/ai/railway-agent) this setup request.
+
+> Inspect the production project and show me the proposed changes and cost before making changes. Reuse existing resources. Prepare private PostgreSQL, a private photo bucket and two services named api and frontend. Use the repository root for both. Set RAILWAY_DOCKERFILE_PATH to /release/api/Dockerfile on api and /release/frontend/Dockerfile on frontend. Configure /health for both and /app/efbundle as the API’s only pre-deploy command. Keep api private. Use variable references for the API database and bucket, and set frontend ApiOrigin to the private API origin including the port. Set frontend CookbookHost to app.castironandcursive.com and the API’s Authentication__Google__PublicOrigin to https://app.castironandcursive.com before attaching castironandcursive.com and app.castironandcursive.com to frontend only. List missing settings by name only. Leave credentials for private entry. Do not connect a deployment source, deploy or enable automatic deployment yet.
+
+Before connecting GitHub, confirm the [two-domain frontend](https://github.com/YoungCodeWorks/cast-iron-and-cursive/pull/50) is present and configure [Google sign-in](access.md). After sign-off, connect each service to `main` and enable Railway’s [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) on both. Services can deploy in either order. Keep schema and API changes compatible with the previous release. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
+
+## Publish outside Docker
 
 Follow the [development setup](development.md#start-with-aspire) for the build tools. Publish two services from the repository root. Each needs the ASP.NET Core 11 Runtime. Only the frontend build needs Node.
 
@@ -11,6 +30,8 @@ dotnet publish src/CastIronAndCursive.Web -c Release -o artifacts/api
 npm ci --prefix src/client
 dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 ```
+
+## Configure both hosts
 
 1. Configure `ConnectionStrings__cookbook` with an Npgsql connection string on the backend. Apply the [migration bundle](development.md#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api`, `/auth` and `/signin-google` to the API and keeps the browser on one origin. Use the [public frontend origin for Google](access.md).
