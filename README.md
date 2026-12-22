@@ -17,9 +17,9 @@ Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without
 
 Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
 
-With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open Summer Peach Cobbler from the featured card, browse the three sample recipes by section, or review Honey Peach Lemonade. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
+With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
-For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves just the cover.
+For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves the landing page and its fictional sample recipe.
 
 ## Add recipe photos
 

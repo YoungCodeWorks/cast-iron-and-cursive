@@ -26,7 +26,23 @@ const illustrations: [RegExp, string][] = [
   [/\btomato salad\b/i, salad],
 ]
 
-export function Illustration({ title }: { title?: string }) {
-  const src = title === undefined ? cobbler : illustrations.find(([match]) => match.test(title))?.[1] ?? cards
+export function Illustration({ title = '' }: { title?: string }) {
+  const src = illustrations.find(([match]) => match.test(title))?.[1] ?? cards
   return <img className="illustration" src={src} width="384" height="256" alt="" />
+}
+
+export function Book() {
+  return <svg viewBox="0 0 48 40" aria-hidden="true">
+    <path d="M24 10Q16 3 4 5v27q12-2 20 4 9-6 20-4V5q-12-2-20 5v26"/>
+    <path d="M10 12q5 0 9 2m-9 5q5 0 9 2m10-7q4-2 9-2m-9 9q4-2 9-2"/>
+  </svg>
+}
+
+export function DishCaption({ children }: { children: string }) {
+  return <figcaption className="dish-caption">
+    <svg viewBox="0 0 80 46" aria-hidden="true">
+      <path d="M76 39Q19 47 8 6M3 23Q5 11 8 4L25 15"/>
+    </svg>
+    {children}
+  </figcaption>
 }

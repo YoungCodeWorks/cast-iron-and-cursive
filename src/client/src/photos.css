@@ -1,14 +1,14 @@
-.photo-editor, .gallery {
-  background: #f7efdc;
-  border: 1px solid var(--line);
-  padding: clamp(.8rem, 2cqw, 1.25rem);
-  border-radius: 5px;
+.gallery {
+  background: var(--wash);
+  padding: clamp(1rem, 2cqw, 1.5rem);
+  width: min(100%, 42rem);
+  margin-inline: auto;
 }
-.photo-editor { margin-bottom: 1.4rem }
-.photo-editor h3, .gallery h3 { margin: 0; color: var(--brick) }
+.photo-editor h3, .gallery h3 { margin: 0; color: var(--blue) }
+.photo-editor { margin-bottom: 1.4rem; padding: var(--gutter) }
 .photo-editor h3 small { display: inline; margin-left: .25rem; font: 400 .88rem system-ui; letter-spacing: normal }
 .photo-editor .hint { margin: .2rem 0 0 }
-.photo-editor small, .photo-editor [role=alert] .actions { margin-top: .6rem }
+.photo-editor > small, .photo-editor [role=alert] .actions { margin-top: .6rem }
 .photo-editor [role] { margin-bottom: 0 }
 .photo-tools, .gallery-title, .gallery-nav {
   display: flex;
@@ -24,43 +24,27 @@
   grid-template-columns: 9rem 1fr 1.4fr;
   align-items: center;
   gap: .75rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px dashed var(--stitch);
   padding-top: 1rem;
   margin-top: 1rem;
 }
-.photo-row label { margin-bottom: .2rem }
+.photo-row .actions { margin-top: .5rem }
 .photo-row .actions button:not(.plain) { min-width: 44px; font-size: 1.2rem }
-.photo-row select {
-  display: block;
-  font: inherit;
-  font-weight: 400;
-  width: 100%;
-  color: var(--ink);
-  background: #fffef8;
-  min-height: 44px;
-  border: 1px solid #a4907b;
-  border-radius: 5px;
-  margin-top: .25rem;
-  padding: .4rem;
-}
 .print {
   display: flex;
-  background: #fffdf7;
+  background: var(--paper);
   padding: .4rem;
   box-shadow: var(--shadow);
 }
 .print img { display: block; object-fit: contain; width: 100%; max-height: 55vh }
 .photo-row .print img { height: 7rem }
-.gallery { margin: 2rem auto 0; max-width: 42rem }
 .gallery-title { margin-bottom: 1rem }
 .gallery-nav { margin-top: .8rem }
+.gallery-nav button { padding: 0; width: 44px; font-size: 1.25rem; color: var(--blue); border-color: var(--pen) }
 .gallery .byline { margin: .7rem 0 0; text-align: center; line-height: 1.15 }
 .comparison { display: grid; grid-template-columns: 1fr 1.1fr; align-items: start; gap: 1.6rem }
 .comparison .gallery { margin: 0; position: sticky; top: 1rem }
-.comparison .pair { grid-template-columns: 1fr }
-.comparison .facts { grid-template-columns: 1fr 1fr }
 .dish { width: 100%; max-height: 15rem; border-radius: 3px; object-fit: cover; aspect-ratio: 4 / 3 }
-.cards .dish { grid-row: 1 / 4 }
 @container (max-width: 50rem) {
   .comparison { grid-template-columns: 1fr }
   .comparison .gallery { position: static; width: 100% }

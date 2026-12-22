@@ -1,0 +1,71 @@
+.sheet { max-width: 60rem; margin-inline: auto }
+.sheet:has(.comparison) { max-width: none }
+.sheet-heading, .inline, .directory li, .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+.sheet-heading { justify-content: space-between; gap: .5rem 1rem }
+.sheet-heading > div { flex: 1 1 16rem }
+.sheet-heading .byline { margin: 0 }
+.sheet-heading .illustration { width: 11rem }
+.hint, .sheet small { color: var(--muted); line-height: 1.55 }
+.hint { margin: .6rem 0 0; max-width: 68ch }
+.sheet small { display: block; margin-top: .2rem; font-size: .9rem }
+.sheet fieldset {
+  min-inline-size: 0;
+  margin: 1.5rem 0 0;
+  border: 0;
+  padding: 0;
+}
+.sheet label { display: block; font-weight: 600 }
+.sheet input, .sheet textarea, .sheet select {
+  display: block;
+  width: 100%;
+  margin-top: .35rem;
+}
+.sheet textarea { resize: vertical }
+.sheet textarea[name=title] { field-sizing: content }
+.recipe-fields { container-type: inline-size }
+.recipe-fields > label, .pair, .facts { margin-bottom: 1.2rem }
+.pair, .facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+}
+.facts { grid-template-columns: repeat(4, 1fr) }
+.slip {
+  background: var(--wash);
+  border-left: 3px solid var(--pen);
+  padding: 1rem 1.25rem;
+  margin-block: 1.5rem;
+}
+.slip p { white-space: pre-wrap; line-height: 1.6; margin: .65rem 0 0 }
+.recipe-fields > .actions {
+  border-top: 1px solid var(--line);
+  margin-top: 1.6rem;
+  padding-top: 1.2rem;
+}
+.inline { align-items: flex-end }
+.inline.stitched { padding: var(--gutter); margin-block: 1.5rem 2rem }
+.inline label { flex: 1 1 15rem }
+.directory { list-style: none; padding: 0; margin-block: 1.4rem 0 }
+.directory li { justify-content: space-between; padding-block: 1rem; border-top: 1px solid var(--line) }
+.directory strong { font: 600 1.25rem/1.2 var(--title) }
+.directory small::first-letter { text-transform: uppercase }
+
+@container (max-width: 40rem) {
+  .sheet-heading .illustration { display: none }
+  .pair { grid-template-columns: 1fr }
+  .facts { grid-template-columns: 1fr 1fr }
+  .recipe-fields textarea:not([name=title]) { max-height: 9rem }
+  .actions button { padding-inline: .7rem }
+}
+@container (max-width: 30rem) {
+  .inline button { width: 100% }
+  .recipe-fields > .actions button { flex: 1 1 auto }
+}
+@container (max-width: 20rem) {
+  .facts { grid-template-columns: 1fr }
+}

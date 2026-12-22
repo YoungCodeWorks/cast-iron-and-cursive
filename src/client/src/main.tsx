@@ -2,81 +2,14 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/fraunces/latin-600.css'
 import '@fontsource/caveat/latin-500.css'
-import './cover.css'
+import './theme.css'
 import './cookbook.css'
-import { Illustration, Wordmark } from './Artwork'
+import './forms.css'
+import { Wordmark } from './Artwork'
+import { CookbookCover } from './CookbookCover'
 import { api, useRequest, type Member, type Session } from './api'
 import { Members } from './Members'
 import { RecipeBook } from './RecipeBook'
-
-function CookbookCover({ session, invite, openBook }: {
-  session?: Session
-  invite: string | null
-  openBook?: () => void
-}) {
-  const { run, busy, error } = useRequest()
-  const failed = new URLSearchParams(location.search).get('auth') === 'failed'
-  const signedIn = session?.member
-
-  async function preview(role: 'organizer' | 'contributor') {
-    await api.preview(role)
-    location.replace('/')
-  }
-
-  async function accept() {
-    await api.accept({ token: invite })
-    history.replaceState(null, '', '/')
-    location.reload()
-  }
-
-  async function signOut() {
-    await api.logout()
-    location.reload()
-  }
-
-  return (
-    <main className="cover framed">
-      <p className="edition">Family cookbook</p>
-      <h1><Wordmark /></h1>
-      <Illustration />
-      <p className="note">Recipes worth passing down</p>
-      {openBook && <div className="welcome">
-        <button className="primary" onClick={openBook}>Open cookbook</button>
-        <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
-      </div>}
-      {!signedIn && session?.preview && invite === null && (
-        <section className="welcome preview" aria-label="Local preview">
-          <h2 className="edition">Local preview</h2>
-          <p>Try a sample cookbook. Changes last until the local database resets.</p>
-          <div className="preview-actions">
-            <button className="primary" disabled={busy} onClick={() => run(() => preview('organizer'))}>Enter as organizer</button>
-            <button disabled={busy} onClick={() => run(() => preview('contributor'))}>Enter as contributor</button>
-          </div>
-        </section>
-      )}
-      {session && invite !== null && (
-        <div className="welcome">
-          {signedIn ? <>
-            <p>Signed in as {signedIn.name}. Sign out to accept this invitation.</p>
-            <button disabled={busy} onClick={() => run(signOut)}>Sign out</button>
-            <a href="/">Back to cookbook</a>
-          </> : <>
-            <p>Join your family’s cookbook on this device.</p>
-            <button className="primary" disabled={busy} onClick={() => run(accept)}>Accept invitation</button>
-          </>}
-        </div>
-      )}
-      {!signedIn && session?.googleEnabled && invite === null && (
-        <div className="welcome">
-          <a className="primary" href="/auth/google">Sign in with Google</a>
-          <p>First visit? Open the invitation from your organizer.</p>
-        </div>
-      )}
-      {failed && <p role="alert">Google sign-in failed. Check your account or ask for a new invitation.</p>}
-      {error && <p role="alert">{error}</p>}
-    </main>
-  )
-}
 
 const tabs = { published: 'Cookbook', mine: 'My recipes', pending: 'Review', members: 'Members' }
 type Page = keyof typeof tabs | 'add' | 'cover'
@@ -114,16 +47,16 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
     location.replace('/')
   }
 
-  if (page === 'cover') return <div className="entry">
+  if (page === 'cover') return (
     <CookbookCover session={session} invite={null} openBook={() => navigate('published')} />
-  </div>
+  )
 
   const initials = member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   return (
-    <div className="workspace">
+    <div className="book-shell workspace">
       <header>
         <div className="masthead">
-          <h1><button onClick={() => navigate('cover')}><Wordmark /></button></h1>
+          <h1 className="brand"><button onClick={() => navigate('cover')}><Wordmark /></button></h1>
           <nav aria-label="Cookbook navigation">
             {(Object.keys(tabs) as (keyof typeof tabs)[]).map(key =>
               (member.canReview || key === 'published' || key === 'mine') &&
@@ -142,14 +75,14 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
             {initials}
           </button>
           <div id="account" className="account" hidden={!accountOpen}>
-            <strong>{member.name} · {member.role}</strong>
+            <strong>{member.name} ({member.role})</strong>
+            <span>{session.familyName}</span>
             {!member.linked && session.googleEnabled && <a href="/auth/google">Link Google</a>}
             <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
           </div>
         </div>
       </header>
       <main key={revision}>
-        <p className="edition">{session.preview && 'Local preview · '}{session.familyName}</p>
         {new URLSearchParams(location.search).get('auth') === 'failed' &&
           <p role="alert">Unable to link this Google account. Try again or contact your organizer.</p>}
         {error && <p role="alert">{error}</p>}
@@ -157,6 +90,10 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
         {page === 'members' ? <section className="sheet"><Members preview={session.preview} /></section> :
           <RecipeBook page={page} member={member} navigate={navigate} onPending={setPending} onDirty={setDirty} />}
       </main>
+      <footer className="edition">
+        <span>{session.familyName}</span>
+        {session.preview && <span>Local preview</span>}
+      </footer>
     </div>
   )
 }
@@ -177,12 +114,7 @@ function App() {
   }, [])
 
   if (session?.member && invite === null) return <Workspace member={session.member} session={session} />
-  return (
-    <div className="entry">
-      <CookbookCover session={session} invite={invite} />
-      {error && <p role="alert">{error} <button onClick={() => location.reload()}>Retry</button></p>}
-    </div>
-  )
+  return <CookbookCover session={session} invite={invite} loadError={error} />
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

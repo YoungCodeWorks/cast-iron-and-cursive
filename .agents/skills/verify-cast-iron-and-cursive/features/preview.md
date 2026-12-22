@@ -7,11 +7,11 @@
 
 ## How to get to it (user POV)
 
-With no Google or owner credentials, launch Aspire and open **web** on localhost. Choose **Enter as organizer**. Check the local preview label and three published recipes. Select **Breads** and confirm the list shows Skillet Cornbread. Select **All**, then **View recipe** on Summer Peach Cobbler. Check that Nell and Sam have separate credits. In **Review**, check that Honey Peach Lemonade has “1 1/2 cups” of water. Select the account initials, sign out, then **Enter as contributor**. Open **My recipes** and find the same pending drink. **Review** and **Members** should be absent.
+With no Google or owner credentials, launch Aspire and open **web** on localhost. Choose **Enter as organizer**. Check the local preview label and three published recipes. Select **Breads**, search for cornmeal and open Skillet Cornbread. Return to the list and check that Breads and the search text are still selected. Search for Nell in Breads and expect no results. Choose **Show all recipes**, search for Nell again and expect Summer Peach Cobbler. Clear the search. Select **All**, then **View recipe** on Summer Peach Cobbler. Check that Nell and Sam have separate credits. In **Review**, check that Honey Peach Lemonade has “1 1/2 cups” of water. Select the account initials, sign out, then **Enter as contributor**. Open **My recipes** and find the same pending drink. **Review** and **Members** should be absent.
 
 ## Driving it with Playwright
 
-Run the browser-enabled .NET suite. It launches `tests/browser/preview.spec.mjs` against the development fixture. Inspect `artifacts/preview/` on all three layouts. Check that reload retains the selected profile and sign-out restores both choices. Verify the cover and navigation fit a phone viewport. The standard .NET suite tests both roles, isolation, logout, production and Google configuration through HTTP. The standalone Playwright checks reject preview login.
+Run the browser-enabled .NET suite. It launches `tests/browser/preview.spec.mjs` against the development fixture. Inspect `artifacts/preview/` on all three layouts. Check that reload retains the selected profile and sign-out restores both choices. Verify the landing page and navigation fit a phone viewport. Compare cookbook.png, cobbler.png and my-recipes.png across layouts. Check the header at 320 CSS pixels and 200% zoom. The final browser step substitutes an empty recipe list to verify the empty state without modifying the preview database. The standard .NET suite tests both roles, isolation, logout, production and Google configuration through HTTP. The standalone Playwright checks reject preview login.
 
 ## Gotchas
 

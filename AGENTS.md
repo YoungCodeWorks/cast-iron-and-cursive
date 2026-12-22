@@ -7,6 +7,7 @@ Help families collect recipes, review them against the originals, and publish a 
 - Start with [README.md](README.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
 - Run local integration through `src/CastIronAndCursive.AppHost`. Declare resources such as PostgreSQL there and consume configuration from Aspire. Avoid fixed local ports or credentials.
 - Keep shared infrastructure such as health checks and telemetry in `src/CastIronAndCursive.ServiceDefaults`.
+- Use [cast-iron-and-cursive-design](.agents/skills/cast-iron-and-cursive-design/SKILL.md) when building or reviewing client UI. Start with the shared theme and components so new features inherit the cookbook’s design.
 
 ## Design API-first features
 

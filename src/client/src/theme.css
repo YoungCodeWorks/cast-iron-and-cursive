@@ -1,0 +1,157 @@
+:root {
+  --ink: #352217;
+  --muted: #625346;
+  --brick: #943721;
+  --blue: #254c66;
+  --pen: #315777;
+  --linen: #fffbf1;
+  --paper: #fffbef;
+  --wash: #ebf1f1;
+  --line: #d7c6ac;
+  --stitch: #7791a5;
+  --check: #37648945;
+  --shadow: 0 1px 2px #452f161c, 0 5px 12px #5d3a1412;
+  --title: Fraunces, Georgia, serif;
+  --script: 500 1.65rem/1.12 Caveat, cursive;
+  --page-width: min(86%, 75rem);
+  --gutter: clamp(1.25rem, 3vw, 2.5rem);
+  --radius: 6px;
+  background: var(--linen);
+  color: var(--ink);
+  font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 64rem) {
+  :root { --page-width: 91% }
+}
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body, h1, h2, h3 { margin: 0 }
+h1, h2, h3, .recipe-title {
+  font: 600 2rem/1.1 var(--title);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+h2 { font-size: clamp(1.9rem, 4vw, 2.65rem) }
+h3 { font-size: 1.45rem; margin-block: 1.6rem .65rem }
+.byline { font: var(--script); color: var(--pen); margin: .5rem 0 }
+.section { margin: 0; font-size: .95rem; font-weight: 600; color: var(--brick) }
+button, a, input, textarea, select { font: inherit }
+input, textarea, select {
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 400;
+  background: #fffef8;
+  border: 1px solid #a4907b;
+  border-radius: var(--radius);
+  padding: .65rem .75rem;
+}
+button, a {
+  color: var(--brick);
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  text-underline-offset: .22em;
+}
+button, a.primary {
+  line-height: 1.3;
+  padding: .65rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid #a77359;
+  background: var(--linen);
+  text-decoration: none;
+}
+a, button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+}
+button:hover { background: #f7ead7 }
+button:disabled { cursor: default; opacity: .65 }
+.primary, a.primary {
+  color: #fffdf5;
+  background: var(--brick);
+  border-color: transparent;
+  box-shadow: 0 2px 2px #4822121a;
+}
+.primary:hover, a.primary:hover { background: #702610 }
+.plain, nav button, .brand button {
+  border: none;
+  background: transparent;
+  padding: .5rem .2rem;
+}
+.plain:hover { text-decoration: underline }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(.7rem, 2vw, 2rem) }
+nav button { color: var(--ink) }
+nav button:hover { color: var(--brick); background: transparent; text-decoration: underline; text-underline-offset: .4em }
+summary { cursor: pointer; color: var(--blue); padding-block: .65rem; min-height: 44px }
+:focus-visible { outline: 3px solid #165883; outline-offset: 3px }
+[role=alert], [role=status] {
+  padding: .8rem 1rem;
+  background: var(--wash);
+  color: var(--blue);
+  border-left: 3px solid currentColor;
+}
+[role=alert] { background: #ffe5df; color: #872d26 }
+.book-shell { min-height: 100svh }
+.book-shell::before, .book-shell::after {
+  content: "";
+  display: block;
+  height: 16px;
+  background:
+    repeating-linear-gradient(90deg, var(--check) 0 8px, transparent 8px 16px),
+    linear-gradient(var(--check) 50%, transparent 50%);
+}
+.stitched {
+  background: var(--wash);
+  outline: 1px dashed var(--stitch);
+  outline-offset: -8px;
+}
+.topline, .masthead {
+  width: var(--page-width);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: 1.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-size: clamp(1.4rem, 2.25vw, 2rem); letter-spacing: -.05em }
+.brand, .brand button { display: flex; align-items: center; gap: .55rem }
+.brand button { padding: 0; color: inherit; font: inherit; letter-spacing: inherit }
+.brand button:hover { background: transparent; color: var(--brick) }
+.skillet { width: 1.95em; height: auto; flex: none }
+.amp { color: var(--brick) }
+.illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+  filter: contrast(1.045);
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2.3;
+}
+button svg, a svg { width: 1.45em; stroke-width: 3; flex: none }
+.dish-caption {
+  display: flex;
+  align-items: center;
+  color: var(--pen);
+  justify-content: center;
+  gap: .4em;
+  font: var(--script);
+  font-size: clamp(1.35rem, 2vw, 1.9rem);
+  transform: rotate(-3deg);
+}
+.dish-caption svg { width: 2.35em; margin-top: -.85em; flex: none }
+@media (max-width: 26rem) {
+  .dish-caption { font-size: clamp(1.125rem, 5.5vw, 1.35rem) }
+}
