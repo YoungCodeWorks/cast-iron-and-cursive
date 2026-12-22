@@ -10,7 +10,7 @@ var migrations = builder.AddExecutable("migrations", executable, root)
     .WaitFor(cookbook);
 
 var api = builder.AddDotnetProject("api", "../CastIronAndCursive.Web/CastIronAndCursive.Web.csproj")
-    .WithHttpEndpoint(env: "ASPNETCORE_HTTP_PORTS")
+    .WithHttpEndpoint()
     .WithReference(cookbook)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health");
@@ -42,7 +42,7 @@ if (builder.ExecutionContext.IsRunMode)
 }
 
 builder.AddDotnetProject("web", "../CastIronAndCursive.Frontend/CastIronAndCursive.Frontend.csproj")
-    .WithHttpEndpoint(env: "ASPNETCORE_HTTP_PORTS")
+    .WithHttpEndpoint()
     .WithEnvironment("ApiOrigin", api.GetEndpoint("http"))
     .WaitFor(api)
     .WithHttpHealthCheck("/health")

@@ -10,7 +10,7 @@ internal static class BrowserChecks
             WorkingDirectory = Path.GetFullPath("../../../../browser", AppContext.BaseDirectory),
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "node_modules/@playwright/test/cli.js", "test", $"{suite}.spec.mjs",
-                "--workers=1", $"--output=../../artifacts/{suite}" },
+                "--workers=3", $"--output=../../artifacts/{suite}" },
             Environment = { ["CAST_IRON_AND_CURSIVE_ORIGIN"] = origin.AbsoluteUri, ["CAST_IRON_AND_CURSIVE_PROVIDER"] = provider }
         };
         using var browser = Process.Start(start)!;
