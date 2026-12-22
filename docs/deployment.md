@@ -1,5 +1,7 @@
 # Deploy on Railway
 
+These instructions are for authorized deployments of Cast Iron & Cursive. See the [full license terms](../LICENSE).
+
 Follow the [development setup](development.md#start-with-aspire) for the build tools. Publish two services from the repository root. Each needs the ASP.NET Core 11 Runtime. Only the frontend build needs Node.
 
 ```sh

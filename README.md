@@ -14,6 +14,10 @@ To join, open the link your family organizer sent you and choose **Accept invita
 
 Automatic transcription and spiral-bound books are [planned](https://github.com/davidallyoung/cast-iron-and-cursive/issues?q=is%3Aissue+sort%3Acreated-asc).
 
-## Try it or contribute
+## License
+
+You’re welcome to read and study Cast Iron & Cursive. You need prior written permission to use its code or artwork to launch your own site, even under a different name. See the [full license terms](LICENSE).
+
+## Project guides
 
 [Run the sample cookbook locally](docs/development.md#start-with-aspire) · [Development guide](docs/development.md) · [Deployment guide](docs/deployment.md)
