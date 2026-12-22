@@ -4,7 +4,7 @@ Start with [Launch and Doctor](../SKILL.md).
 
 - [Cookbook cover](cover.md) covers the skillet logo, illustrated cover, signed-in return and independently published frontend and API.
 - [Local preview](preview.md) covers sample sign-in, the featured recipe, section filters, account switching and isolation from the regular cookbook.
-- [Family workflow](family.md) covers the API contract, EF Core migrations and rollback, Google sign-in through the frontend proxy, invitations, mobile drafts, long recipe titles, editorial review and the version other relatives see.
+- [Family workflow](family.md) covers the API contract, the EF Core bundle, preview connection overrides and rollback, Google sign-in through the frontend proxy, invitations, mobile drafts, long recipe titles, editorial review and the version other relatives see.
 - [Recipe photos](photos.md) covers camera and gallery input, retry, card order, captions, private originals, previews and approval.
 
 Add a page here for each new feature as it ships. Record entry points, preconditions, actions, observable results and cleanup. GitHub issues describe future work and do not establish that a journey exists.

@@ -6,7 +6,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/CastIronAndCursive.AppHost/CastIronAndCursive.AppHost.csproj" />
-    <ProjectReference Include="../../src/CastIronAndCursive.Web/CastIronAndCursive.Web.csproj" Aliases="api" />
+    <ProjectReference Include="../../src/CastIronAndCursive.Database/CastIronAndCursive.Database.csproj" />
     <PackageReference Include="Aspire.Hosting.Testing" Version="$(AspireVersion)" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

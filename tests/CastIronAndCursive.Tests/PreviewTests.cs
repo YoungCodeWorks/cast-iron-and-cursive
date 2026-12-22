@@ -4,7 +4,9 @@ using System.Text.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 
@@ -22,6 +24,11 @@ public class PreviewTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var token = timeout.Token;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
+        if (environment == "Production")
+        {
+            var migrations = builder.Resources.OfType<ExecutableResource>().Single(r => r.Name == "migrations");
+            builder.CreateResourceBuilder(migrations).WithArgs(Migration.InitialDatabase);
+        }
         foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>().Where(r => r.Name is "api" or "migrations"))
             builder.CreateResourceBuilder(resource)
                 .WithEnvironment("DOTNET_ENVIRONMENT", environment)
@@ -41,6 +48,8 @@ public class PreviewTests
         {
             Assert.False(session.GetProperty("preview").GetBoolean());
             Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(organizer, null, token)).StatusCode);
+            await using var empty = CookbookFixture.OpenDatabase((await app.GetConnectionStringAsync("cookbook", token))!);
+            Assert.NotEmpty(await empty.Database.GetPendingMigrationsAsync(token));
             return;
         }
 

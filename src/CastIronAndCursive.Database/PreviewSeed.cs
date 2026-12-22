@@ -1,15 +1,17 @@
 using CastIronAndCursive.Family;
 using CastIronAndCursive.Recipes;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
-namespace CastIronAndCursive.Web;
+namespace CastIronAndCursive.Database;
 
 internal static class PreviewSeed
 {
-    public static async Task SeedAsync(DbContext db, bool _, CancellationToken token)
+    public static void Seed(DbContext db, NpgsqlConnectionStringBuilder expected)
     {
-        if (db.Database.GetDbConnection().Database != "cookbook_preview" ||
-            await FamilyModule.HasFamiliesAsync(db, token))
+        var actual = (NpgsqlConnection)db.Database.GetDbConnection();
+        if (actual.Host != expected.Host || actual.Port != expected.Port ||
+            actual.Database != expected.Database || FamilyModule.HasFamilies(db))
             return;
 
         var book = Guid.NewGuid();
@@ -17,6 +19,6 @@ internal static class PreviewSeed
         var lou = Guid.NewGuid();
         FamilyModule.AddPreviewFamily(db, book, sam, lou);
         RecipeModule.AddPreviewRecipes(db, book, sam, lou);
-        await db.SaveChangesAsync(token);
+        db.SaveChanges();
     }
 }

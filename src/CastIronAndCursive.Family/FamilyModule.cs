@@ -53,6 +53,8 @@ public static class FamilyModule
     public static Task<bool> HasFamiliesAsync(DbContext db, CancellationToken token = default) =>
         db.Set<FamilyRow>().AnyAsync(token);
 
+    public static bool HasFamilies(DbContext db) => db.Set<FamilyRow>().Any();
+
     public static void AddPreviewFamily(DbContext db, Guid book, Guid sam, Guid lou)
     {
         db.Add(new FamilyRow { Id = book, Name = "The Orchard Table" });
@@ -61,10 +63,9 @@ public static class FamilyModule
             new MemberRow { Id = lou, FamilyId = book, Name = "Lou", Role = "contributor", GoogleSubject = "preview:contributor" });
     }
 
-    public static bool UsePreview(WebApplicationBuilder builder)
+    public static bool UsePreview(IConfiguration config, IHostEnvironment environment)
     {
-        var config = builder.Configuration;
-        if (!builder.Environment.IsDevelopment() ||
+        if (!environment.IsDevelopment() ||
             !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientId"]) ||
             !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientSecret"]) ||
             !string.IsNullOrWhiteSpace(config["Family:OwnerEmail"]) ||

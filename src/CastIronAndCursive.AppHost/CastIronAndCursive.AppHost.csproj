@@ -2,11 +2,25 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId>cast-iron-and-cursive-apphost-0af3c909-79dc-47fc-bad4-4720c4c2a8a6</UserSecretsId>
+    <BundlePath>../../artifacts/efbundle</BundlePath>
+    <BundlePath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(BundlePath).exe</BundlePath>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../CastIronAndCursive.Database/CastIronAndCursive.Database.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
+  <Target Name="CollectBundleInputs">
+    <ItemGroup>
+      <BundleInput Include="../CastIronAndCursive.Database/bin/$(Configuration)/$(TargetFramework)/CastIronAndCursive.*.dll" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BuildMigrationBundle" AfterTargets="Build" DependsOnTargets="CollectBundleInputs"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="@(BundleInput);$(MSBuildProjectFullPath);../../dotnet-tools.json" Outputs="$(BundlePath)">
+    <Exec WorkingDirectory="../CastIronAndCursive.Database"
+          Command="dotnet ef migrations bundle --configuration $(Configuration) --no-build --output &quot;$(BundlePath)&quot; --force" />
+  </Target>
 </Project>

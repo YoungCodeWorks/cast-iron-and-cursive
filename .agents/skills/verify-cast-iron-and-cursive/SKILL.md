@@ -20,7 +20,7 @@ cd tests/browser
 npx playwright install chromium webkit --only-shell
 cd ../..
 dotnet build CastIronAndCursive.slnx
-dotnet ef migrations has-pending-model-changes --no-build --project src/CastIronAndCursive.Web
+dotnet ef migrations has-pending-model-changes --no-build --project src/CastIronAndCursive.Database
 ```
 
 On a clean Linux CI runner, add `--with-deps` to the browser install. The integration suite creates a temporary database and synthetic Google provider. No production credentials are required. Keep real accounts and databases out of this checkout.

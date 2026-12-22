@@ -7,6 +7,7 @@ A private family cookbook for preserving recipes and making spiral-bound books. 
 Install the .NET 11 SDK, Node.js 24 or 26 with npm, and a running Docker engine for Linux containers. Use the Aspire 17 CLI for the commands below. Run from the repository root.
 
 ```sh
+dotnet tool restore
 npm ci --prefix src/client
 dotnet build CastIronAndCursive.slnx
 aspire run
@@ -14,7 +15,7 @@ aspire run
 
 Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without the Aspire CLI. If your browser needs to trust the local dashboard certificate, follow the .NET development certificate instructions for your OS. Keep the dashboard login URL private.
 
-Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. Aspire supplies database connections to the migration job and API, generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
+Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
 
 With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open Summer Peach Cobbler from the featured card, browse the three sample recipes by section, or review Honey Peach Lemonade. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
@@ -45,16 +46,18 @@ CI compares the deployed API document with the checked-in contract and checks th
 
 ## Change the schema
 
-Edit the owning module's EF Core configuration in `FamilySchema` or `RecipeSchema`. The API combines these models in one scoped `CookbookDbContext`. Features query with LINQ and write through EF Core. Npgsql provides PostgreSQL connectivity. The migration job seeds sample data through EF Core only when local preview is enabled.
+Edit the owning module's EF Core configuration in `FamilySchema` or `RecipeSchema`. The Database project combines these models in `CookbookDbContext`. Features query with LINQ and write through EF Core. Npgsql provides PostgreSQL connectivity. The bundle seeds sample data only when local preview is enabled.
 
 ```sh
 dotnet tool restore
-dotnet ef migrations add DescribeTheChange --project src/CastIronAndCursive.Web
-dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Web
-dotnet ef migrations script --idempotent --project src/CastIronAndCursive.Web -o artifacts/migrate.sql
+dotnet ef migrations add DescribeTheChange --project src/CastIronAndCursive.Database
+dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database
+dotnet ef migrations script --idempotent --project src/CastIronAndCursive.Database -o artifacts/migrate.sql
 ```
 
-Review the generated `Up`, `Down`, snapshot and SQL. If an unapplied migration needs correction, remove it with `dotnet ef migrations remove --project src/CastIronAndCursive.Web --offline`, fix the model and generate it again. Commit the migration and snapshot. Aspire applies pending migrations before the API starts.
+Review the generated `Up`, `Down`, snapshot and SQL. If an unapplied migration needs correction, remove it with `dotnet ef migrations remove --project src/CastIronAndCursive.Database --offline`, fix the model and generate it again. Commit the migration and snapshot. Restart Aspire to rebuild and run the bundle.
+
+To build the executable separately, run `dotnet ef migrations bundle --project src/CastIronAndCursive.Database --output artifacts/efbundle --force`. On Windows, use `--output artifacts/efbundle.exe`. Run the resulting file with `ConnectionStrings__cookbook` set privately in its environment. The framework-dependent bundle requires the ASP.NET Core 11 Runtime (`Microsoft.AspNetCore.App`). Rerunning it applies only outstanding migrations.
 
 The initial migration targets an empty PostgreSQL database. For a local checkout that used the earlier SQL scripts, start a fresh disposable Aspire database. There is no conversion step for the old schema.
 
@@ -77,7 +80,8 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute f
 | --- | --- |
 | `src/CastIronAndCursive.AppHost` | Local Aspire orchestration and resource dependencies |
 | `src/CastIronAndCursive.ServiceDefaults` | Health probes and OpenTelemetry |
-| `src/CastIronAndCursive.Web` | API composition, OpenAPI and EF Core migrations |
+| `src/CastIronAndCursive.Database` | Shared EF Core context, migrations and preview seeding for the bundle |
+| `src/CastIronAndCursive.Web` | API composition and OpenAPI |
 | `src/CastIronAndCursive.Family` | Sessions, Google sign-in, members and invitations |
 | `src/CastIronAndCursive.Recipes` | Recipe lists, published reads, submissions and review |
 | `src/CastIronAndCursive.Frontend` | Static client hosting and same-origin proxy |
@@ -95,7 +99,7 @@ npm ci --prefix src/client
 dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 ```
 
-1. Configure `ConnectionStrings__cookbook` with an Npgsql connection string on the backend. Use `dotnet artifacts/api/CastIronAndCursive.Web.dll --migrate` as the pre-deploy command. Start with `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API refuses to start against a database with pending migrations.
+1. Configure `ConnectionStrings__cookbook` with an Npgsql connection string on the backend. Apply the [migration bundle](#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api`, `/auth` and `/signin-google` to the API and keeps the browser on one origin. Use the [public frontend origin for Google](docs/access.md).
 3. Bind each service to its assigned port using `ASPNETCORE_HTTP_PORTS`. Check `/health` and `/alive` on each service. API readiness includes the configured database. Check `/api/me` through the frontend to verify the proxy connection.
 4. Create a private [Railway bucket](https://docs.railway.com/storage-buckets) and add its read/write variable references to the **API only**. Replace `Bucket` with the bucket service name. Use the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
