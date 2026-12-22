@@ -2,6 +2,10 @@
 
 A private family cookbook for preserving recipes and making spiral-bound books. Invite a relative, save a handwritten recipe as typed text, and have an organizer review it before it appears in the cookbook. Photo transcription, book design and printing are in the [implementation backlog](https://github.com/davidallyoung/cast-iron-and-cursive/issues?q=is%3Aissue+sort%3Acreated-asc).
 
+## License
+
+You’re welcome to read and study Cast Iron & Cursive. You need prior written permission to use its code or artwork to launch your own site, even under a different name. See the [full license terms](LICENSE).
+
 ## Start with Aspire
 
 Install the .NET 11 SDK, Node.js 24 or 26 with npm, and a running Docker engine for Linux containers. Use the Aspire 17 CLI for the commands below. Run from the repository root.
@@ -91,7 +95,7 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute f
 
 ## Deploy on Railway
 
-Publish two services from the repository root. Each needs the ASP.NET Core 11 Runtime. Only the frontend build needs Node.
+These instructions are for authorized deployments of Cast Iron & Cursive. Publish two services from the repository root. Each needs the ASP.NET Core 11 Runtime. Only the frontend build needs Node.
 
 ```sh
 dotnet publish src/CastIronAndCursive.Web -c Release -o artifacts/api
