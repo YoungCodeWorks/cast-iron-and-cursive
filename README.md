@@ -16,7 +16,9 @@ Alternatively, run `dotnet run --project src/FlourAndInk.AppHost` without the As
 
 Open **web** in the Aspire dashboard when **cookbook** and **web** are healthy. The first run downloads PostgreSQL. Aspire creates a disposable database and supplies the connection string to the web project. The web host runs the numbered SQL migrations on startup. Stop the foreground session with Ctrl+C.
 
-The cover works without credentials. For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. **The default local database is disposable.** Use synthetic recipes for development. The automated journey below provides isolated test accounts and needs no Google credentials.
+With no Google or owner settings, open **web** on localhost and select **Enter as organizer** to browse two sample recipes and review Honey Peach Lemonade. **Sign out** and choose **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. Restarting the web process keeps your changes until the PostgreSQL container is removed.
+
+For a real family session, [configure the owner and Google sign-in](docs/access.md) before starting Aspire. This disables the sample accounts. **Both local databases are disposable.** A standalone publish without a database serves just the cover.
 
 ## Verify a change
 

@@ -3,7 +3,7 @@ import { api, useRequest, type Member } from './api'
 
 type Invitation = { token: string; memberId: string }
 
-export function Members() {
+export function Members({ preview }: { preview: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
   const [name, setName] = useState('')
   const [invitation, setInvitation] = useState<Invitation>()
@@ -70,7 +70,7 @@ export function Members() {
       <ul className="directory">
         {members.map(member => (
           <li key={member.id}>
-            <div><strong>{member.name}</strong><small>{member.role}{member.linked && ' · Google linked'}</small></div>
+            <div><strong>{member.name}</strong><small>{member.role}{member.linked && (preview ? ' · Sample profile' : ' · Google linked')}</small></div>
             {!member.linked && member.role === 'contributor' &&
               <div className="actions">
                 <button disabled={busy} onClick={() => run(() => issue(member))}>Replace link</button>

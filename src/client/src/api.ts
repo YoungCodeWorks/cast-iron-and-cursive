@@ -9,7 +9,7 @@ export type Member = {
   canReview: boolean
 }
 
-export type Session = { member: Member | null; familyName: string | null; googleEnabled: boolean }
+export type Session = { member: Member | null; familyName: string | null; googleEnabled: boolean; preview: boolean }
 
 export type Recipe = {
   id: string

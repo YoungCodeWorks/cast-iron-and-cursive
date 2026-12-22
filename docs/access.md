@@ -1,5 +1,11 @@
 # Family access
 
+## Try the local sample
+
+Run Aspire in Development with no Google client ID, Google client secret or owner email. On localhost, the cover offers Sam (organizer) and Lou (contributor). Choose **Sign out** to switch. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
+
+The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback, uses a separate preview cookie and enables only the two sample profiles for quick entry. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
+
 ## Start the first family
 
 Use an empty PostgreSQL database and configure the **web** resource before starting it. For a local Aspire launch, open the web address in the dashboard and copy its origin, including the port. In Google's web OAuth client settings register that exact origin followed by `/signin-google` as a redirect URI. If the Aspire port changes, update the registration. Local development can use HTTP on localhost. In production, terminate HTTPS at a trusted boundary and ensure ASP.NET Core sees the correct public host and HTTPS scheme when generating the redirect.

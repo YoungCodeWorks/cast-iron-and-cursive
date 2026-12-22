@@ -14,6 +14,11 @@ function CookbookCover({ session, invite }: { session?: Session; invite: string 
   const failed = new URLSearchParams(location.search).get('auth') === 'failed'
   const signedIn = session?.member
 
+  async function preview(role: 'organizer' | 'contributor') {
+    await api('/api/preview/' + role, 'POST')
+    location.replace('/')
+  }
+
   async function accept() {
     await api('/api/accept', 'POST', { token: invite })
     history.replaceState(null, '', '/')
@@ -31,6 +36,16 @@ function CookbookCover({ session, invite }: { session?: Session; invite: string 
       <img src={rollingPin} width="280" height="122" alt="" />
       <h1>Flour &amp; Ink</h1>
       <p className="note">Recipes worth passing down</p>
+      {session?.preview && invite === null && (
+        <section className="welcome preview" aria-label="Local preview">
+          <h2 className="edition">Local preview</h2>
+          <p>Try a sample cookbook. Changes last until the local database resets.</p>
+          <div className="preview-actions">
+            <button className="primary" disabled={busy} onClick={() => run(() => preview('organizer'))}>Enter as organizer</button>
+            <button disabled={busy} onClick={() => run(() => preview('contributor'))}>Enter as contributor</button>
+          </div>
+        </section>
+      )}
       {session && invite !== null && (
         <div className="welcome">
           {signedIn ? <>
@@ -94,7 +109,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
         <div className="masthead">
           <h1>Flour &amp; Ink</h1>
           <div className="account">
-            <span>{member.name}</span>
+            <span>{member.name}{session.preview && ' · ' + member.role}</span>
             {!member.linked && session.googleEnabled && <a href="/auth/google">Link Google</a>}
             <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
           </div>
@@ -109,12 +124,12 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
         </nav>
       </header>
       <main key={revision} className="sheet">
-        <p className="edition">{session.familyName}</p>
+        <p className="edition">{session.preview && 'Local preview · '}{session.familyName}</p>
         {new URLSearchParams(location.search).get('auth') === 'failed' &&
           <p role="alert">Unable to link this Google account. Try again or contact your organizer.</p>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
-        {page === 'members' ? <Members /> :
+        {page === 'members' ? <Members preview={session.preview} /> :
           <RecipeBook page={page} member={member} navigate={navigate} onDirty={() => setDirty(true)} />}
       </main>
     </div>

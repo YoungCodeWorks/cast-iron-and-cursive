@@ -14,11 +14,11 @@ public static partial class FamilyAccess
 {
     private const string Cookies = CookieAuthenticationDefaults.AuthenticationScheme;
 
-    public static void AddFamilyAccess(this WebApplicationBuilder builder)
+    public static void AddFamilyAccess(this WebApplicationBuilder builder, bool preview)
     {
         var auth = builder.Services.AddAuthentication(Cookies).AddCookie(options =>
         {
-            options.Cookie.Name = "FlourAndInk.Session";
+            options.Cookie.Name = preview ? "FlourAndInk.Preview" : "FlourAndInk.Session";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -31,14 +31,16 @@ public static partial class FamilyAccess
             auth.AddGoogle(options => ConfigureGoogle(options, builder));
     }
 
-    public static void MapFamilyAccess(this WebApplication app)
+    public static void MapFamilyAccess(this WebApplication app, bool preview)
     {
         var googleEnabled = GoogleEnabled(app.Configuration);
+        if (preview)
+            app.MapPost("/api/preview/{role}", EnterPreviewAsync);
 
         app.MapGet("/api/me", async (HttpContext context, NpgsqlDataSource db, CancellationToken token) =>
         {
             var session = await ReadSessionAsync(context, db, token);
-            return Results.Ok(new { member = session?.Member, familyName = session?.FamilyName, googleEnabled });
+            return Results.Ok(new { member = session?.Member, familyName = session?.FamilyName, googleEnabled, preview });
         });
 
         app.MapPost("/api/logout", async (HttpContext context) =>

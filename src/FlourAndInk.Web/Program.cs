@@ -10,10 +10,11 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 builder.AddServiceDefaults();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 var hasDatabase = !string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("cookbook"));
+var preview = hasDatabase && FamilyAccess.UsePreview(builder);
 if (hasDatabase)
 {
-    builder.AddNpgsqlDataSource("cookbook");
-    builder.AddFamilyAccess();
+    builder.AddNpgsqlDataSource(preview ? "preview" : "cookbook");
+    builder.AddFamilyAccess(preview);
 }
 
 var app = builder.Build();
@@ -23,11 +24,19 @@ app.UseStaticFiles();
 
 if (hasDatabase)
 {
-    await Migrations.ApplyAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
+    var database = app.Services.GetRequiredService<NpgsqlDataSource>();
+    await Migrations.ApplyAsync(database);
+    if (preview)
+        await FamilyAccess.SeedPreviewAsync(database);
     app.Use(async (context, next) =>
     {
         context.Response.Headers.CacheControl = "no-store";
         var request = context.Request;
+        if (preview && !FamilyAccess.IsLocal(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
         if (request.Path.StartsWithSegments("/api") &&
             !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) &&
             request.Headers["X-Flour-Ink"] != "1")
@@ -38,12 +47,12 @@ if (hasDatabase)
         await next();
     });
     app.UseAuthentication();
-    app.MapFamilyAccess();
+    app.MapFamilyAccess(preview);
     app.MapRecipes();
 }
 else
 {
-    app.MapGet("/api/me", () => new { member = (object?)null, familyName = (string?)null, googleEnabled = false });
+    app.MapGet("/api/me", () => new { member = (object?)null, familyName = (string?)null, googleEnabled = false, preview = false });
 }
 
 app.Run();

@@ -45,6 +45,8 @@ for (const [layout, device] of [['desktop', 'Desktop Chrome'], ['mobile', 'Pixel
       const health = await request.get(`${origin}/health`)
       expect(health.status()).toBe(200)
       expect(await health.text()).toBe('Healthy')
+      expect((await (await request.get(`${origin}/api/me`)).json()).preview).toBe(false)
+      expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Flour-Ink': '1' } })).status()).toBe(404)
 
       const index = await readFile(resolve(publish, 'wwwroot/index.html'), 'utf8')
       const errors = []

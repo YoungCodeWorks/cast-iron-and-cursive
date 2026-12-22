@@ -49,6 +49,8 @@ public class AppHostTests(CookbookFixture fixture) : IClassFixture<CookbookFixtu
         using var client = fixture.Session();
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
         Assert.Contains("<title>Flour &amp; Ink</title>", await client.GetStringAsync("/"));
+        Assert.False((await Read(await client.GetAsync("/api/me"))).GetProperty("preview").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/organizer", null)).StatusCode);
     }
 
     private static async Task<JsonElement> Read(HttpResponseMessage response)
