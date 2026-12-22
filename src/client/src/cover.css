@@ -7,14 +7,16 @@
   background-size: 22px 22px;
 }
 
-body {
+body { margin: 0 }
+
+.entry {
   margin: 0;
   min-height: 100svh;
   display: grid;
   place-items: center;
 }
 
-main {
+.cover {
   position: relative;
   margin-block: 3rem;
   width: min(88vw, 45rem);
@@ -26,7 +28,7 @@ main {
   box-shadow: 1px 2px 4px #55351424, 3px 12px 26px #55351417;
 }
 
-main::before {
+.cover::before {
   content: '';
   position: absolute;
   inset: -1rem 32% auto;
@@ -45,13 +47,13 @@ main::before {
   letter-spacing: 0.22em;
 }
 
-img {
+.cover img {
   width: min(54%, 17.5rem);
   height: auto;
   margin-top: 1.75rem;
 }
 
-h1 {
+.cover h1 {
   margin: 0;
   font: 600 min(13.5vw, 6.75rem)/1.15 Fraunces, Georgia, serif;
   letter-spacing: -0.055em;

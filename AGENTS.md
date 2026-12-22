@@ -21,3 +21,7 @@ Help families collect recipes, review them against the originals, and publish a 
 Use [verify-flour-and-ink](.agents/skills/verify-flour-and-ink/SKILL.md) to exercise the real build. Update its [feature map](.agents/skills/verify-flour-and-ink/features/README.md) when adding or changing a user journey. For orchestration changes, check the affected service through Aspire. For print changes, inspect the generated PDF alongside the preview. Report what ran and any checks still outstanding.
 
 For changes that could alter recipe content, use [verify-recipe-fidelity](.agents/skills/verify-recipe-fidelity/SKILL.md). Add future project skills under `.agents/skills/<skill-name>/SKILL.md` with a matching frontmatter name and a description of when to use the skill.
+
+## Pull requests
+
+Use [pull-request](.agents/skills/pull-request/SKILL.md) for every new or updated PR, including drafts. Lead with a generated change diagram, add a separate architecture diagram when the architecture changes, and include the checks performed, their results and screenshots of the changed behavior.

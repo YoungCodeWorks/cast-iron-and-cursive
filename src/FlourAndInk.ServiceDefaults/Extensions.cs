@@ -19,7 +19,8 @@ public static class Extensions
                 .AddHttpClientInstrumentation().AddRuntimeInstrumentation())
             .WithTracing(traces => traces.AddHttpClientInstrumentation()
                 .AddAspNetCoreInstrumentation(options => options.Filter = context =>
-                    context.Request.Path != "/health" && context.Request.Path != "/alive"));
+                    context.Request.Path != "/health" && context.Request.Path != "/alive"
+                    && context.Request.Path != "/signin-google"));
 
         if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {

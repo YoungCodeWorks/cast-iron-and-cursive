@@ -1,6 +1,6 @@
 ---
 name: verify-flour-and-ink
-description: Launch Flour & Ink through Aspire, check its PostgreSQL connection and verify the published React cover in mobile and desktop Chromium. Use for build, startup, deployment packaging or browser changes.
+description: Verify Flour & Ink through Aspire, PostgreSQL, Chromium and WebKit. Use for family access, recipe submission, moderation, build, packaging or UI changes.
 ---
 
 # Verify Flour & Ink
@@ -15,12 +15,12 @@ With the .NET 11 SDK, Node 24 or 26, and Docker running Linux containers, prepar
 npm ci --prefix src/client
 npm ci --prefix tests/browser
 cd tests/browser
-npx playwright install chromium --only-shell
+npx playwright install chromium webkit --only-shell
 cd ../..
 dotnet build FlourAndInk.slnx
 ```
 
-On a clean Linux CI runner, add `--with-deps` to the browser install. No sign-in or seed data applies to the cover.
+On a clean Linux CI runner, add `--with-deps` to the browser install. The integration suite creates a temporary database and synthetic Google provider. No production credentials are required. Keep real accounts and databases out of this checkout.
 
 For automated checks the commands in Drive own launch and teardown. To inspect the stack manually, first check for an existing AppHost from this checkout. Use `aspire run --isolated --detach --format Json --non-interactive` with Aspire CLI 17. Record only the returned `appHostPid`. Keep the dashboard URL and login token private. Wait for the database and web resource, then run Doctor. Use Cleanup on failure too.
 
@@ -33,15 +33,15 @@ For an automated run, the Playwright setup reads the listening URL from its own 
 ## Drive
 
 ```sh
-dotnet test FlourAndInk.slnx
+dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1
 npm --prefix tests/browser test
 ```
 
-Require the Aspire database query and web check plus both browser journeys. The browser suite exercises standalone published output. It cannot prove the Aspire connection by itself. Follow [the cover journey](features/cover.md) to interpret the results.
+Require zero skipped tests in the full run. The .NET suite checks APIs and runs [the family journey](features/family.md) through the actual Aspire web endpoint in Chromium and WebKit emulation. The npm command verifies [the cover](features/cover.md) against a standalone publish. Run `dotnet test FlourAndInk.slnx` alone for a fast API check with mobile browsers skipped.
 
 ## Evidence
 
-Inspect `artifacts/browser/cover-*/` after the run. Compare both PNGs and accessibility snapshots against each device's navigation record. Retain the test summaries, actual result and any uncovered paths. Copy evidence you want to keep before another run. For future writes, prove the user action and a separate read of saved state after reload. Keep real app behavior intact and isolate paid providers at their boundaries.
+Inspect `artifacts/browser/cover-*/` and `artifacts/family/family-*/` after the run. Compare the cover PNGs and accessibility snapshots against each device's navigation record. Check the family's saved changes from the reader session and compare the fractions in the two published revisions. Retain the test summaries, actual result and any uncovered paths. Copy evidence you want to keep before another run. Omit tokens, invitation links and cookies from shared evidence.
 
 ## Cleanup
 
@@ -49,4 +49,4 @@ The test fixture disposes its AppHost and container. Playwright stops its own we
 
 ## Helpers
 
-`dotnet test FlourAndInk.slnx` runs the [Aspire probe](../../../tests/FlourAndInk.Tests/AppHostTests.cs). `npm --prefix tests/browser test` publishes and runs the [browser harness](../../../tests/browser/cover.spec.mjs). Update this skill, its map and tests together when the public journey changes.
+`dotnet test FlourAndInk.slnx -e FLOUR_BROWSER=1` runs the [Aspire checks](../../../tests/FlourAndInk.Tests/AppHostTests.cs) and launches [family.spec.mjs](../../../tests/browser/family.spec.mjs) with the fixture's ephemeral endpoints. `npm --prefix tests/browser test` publishes and runs the [cover harness](../../../tests/browser/cover.spec.mjs). Update this skill, its map and tests together when a journey changes.
