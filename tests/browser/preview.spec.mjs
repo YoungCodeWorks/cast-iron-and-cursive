@@ -14,6 +14,14 @@ for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
 
+    async function enterSample(role) {
+      const response = await page.request.post(new URL('/api/preview/' + role, origin).href, {
+        headers: { 'X-Cast-Iron-Cursive': '1' }
+      })
+      expect(response.status()).toBe(204)
+      await page.reload()
+    }
+
     async function capture(view) {
       await page.evaluate(() => document.fonts.ready)
       await page.locator('img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
@@ -22,17 +30,16 @@ for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 
     }
 
     try {
-      await page.goto(origin)
-      await expect(button('Enter as organizer')).toBeVisible()
+      await Promise.all([page.waitForResponse('**/api/me'), page.goto(origin)])
+      await expect(button('View sample recipe')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Enter as (organizer|contributor)/ })).toHaveCount(0)
       await capture('cover')
       for (const label of ['How it works', 'FAQ', 'View sample recipe']) {
         await page.keyboard.press('Tab')
         await expect(button(label)).toBeFocused()
       }
-      await page.keyboard.press('Tab')
-      await expect(button('Enter as organizer')).toBeFocused()
-      await expect(button('Enter as organizer')).toHaveCSS('outline-style', 'solid')
-      await page.keyboard.press('Enter')
+      await expect(button('View sample recipe')).toHaveCSS('outline-style', 'solid')
+      await enterSample('organizer')
       await expect(button(cobbler)).toBeVisible()
       await page.reload()
       await expect(button(cobbler)).toBeVisible()
@@ -99,7 +106,8 @@ for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 
       await expect(page.getByLabel('Ingredients')).toHaveValue(/1 1\/2 cups cold water/)
       await page.getByRole('button', { name: /Account for/ }).click()
       await button('Sign out').click()
-      await button('Enter as contributor').click()
+      await expect(button('View sample recipe')).toBeVisible()
+      await enterSample('contributor')
       await button('My recipes').click()
       await expect(button('Honey Peach Lemonade')).toContainText('Pending')
       await capture('my-recipes')

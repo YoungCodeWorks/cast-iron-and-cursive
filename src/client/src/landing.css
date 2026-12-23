@@ -31,7 +31,7 @@
   margin-block: 1.5rem 1.9rem;
   text-wrap: pretty;
 }
-.welcome { gap: .8rem; flex-wrap: wrap }
+.welcome { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap }
 .welcome button, .welcome a.primary { padding: .9rem 1.35rem }
 .welcome p { margin: 0; flex-basis: 100%; color: #685444; font-size: .925rem }
 .intro figure { margin: 0 }
@@ -123,7 +123,7 @@
   .example img { float: none; margin: auto; width: 70%; max-width: 13rem }
 }
 @media (max-width: 26rem) {
-  .welcome button:not(.plain) { width: 90% }
+  .welcome button:not(.plain), .welcome a.primary { width: 90% }
   .topline .sample svg { display: none }
   .steps h2::before, .steps h2::after { width: 6vw; margin-inline: .35em }
 }

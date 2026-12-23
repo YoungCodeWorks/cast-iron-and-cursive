@@ -38,7 +38,7 @@ internal static class CookbookApi
             options.AddDocumentTransformer((document, _, _) =>
             {
                 document.Info.Title = "Cast Iron & Cursive";
-                document.Info.Description = "Family cookbook API. Keep the session cookie from Google sign-in or invitation acceptance.";
+                document.Info.Description = "Keep the sign-in or invitation session cookie. Send X-Cookbook-Member with the current member ID on scoped requests to reject stale tabs after a cookbook switch.";
                 document.Servers = [];
                 document.Components ??= new();
                 document.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme>
@@ -53,10 +53,19 @@ internal static class CookbookApi
                 foreach (var path in document.Paths.Values)
                 foreach (var operation in path.Operations!.Values)
                     if (operation.Responses?.ContainsKey("401") == true)
+                    {
                         operation.Security = [new OpenApiSecurityRequirement
                         {
                             [new OpenApiSecuritySchemeReference("Session", document)] = []
                         }];
+                        operation.Parameters ??= [];
+                        operation.Parameters.Add(new OpenApiParameter
+                        {
+                            In = ParameterLocation.Header,
+                            Name = "X-Cookbook-Member",
+                            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" }
+                        });
+                    }
                 return Task.CompletedTask;
             });
             options.AddOperationTransformer((operation, context, _) =>

@@ -16,7 +16,7 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223184036_ContributorAccess";
+    public override string LastMigrationId => "20261223222043_CookbookMemberships";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -55,6 +55,14 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id")
                     .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("DescopeIssuer")
+                    .HasColumnType("text")
+                    .HasColumnName("descope_issuer");
+
+                b.Property<string>("DescopeSubject")
+                    .HasColumnType("text")
+                    .HasColumnName("descope_subject");
 
                 b.Property<Guid>("FamilyId")
                     .HasColumnType("uuid")
@@ -106,8 +114,13 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("InviteHash")
                     .IsUnique();
 
+                b.HasIndex("DescopeIssuer", "DescopeSubject", "FamilyId")
+                    .IsUnique();
+
                 b.ToTable("members", t =>
                     {
+                        t.HasCheckConstraint("members_descope_identity_check", "(descope_subject IS NULL) = (descope_issuer IS NULL) AND (descope_subject IS NULL OR (google_subject IS NULL AND invite_hash IS NULL AND removal_id IS NULL))");
+
                         t.HasCheckConstraint("members_google_subject_check", "btrim(google_subject) <> ''");
 
                         t.HasCheckConstraint("members_invite_expiration_check", "(invite_hash IS NULL) = (invite_expires_at IS NULL)");
@@ -116,7 +129,7 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("members_name_check", "btrim(name) <> ''");
 
-                        t.HasCheckConstraint("members_organizer_identity_check", "role = 'contributor' OR google_subject IS NOT NULL");
+                        t.HasCheckConstraint("members_organizer_identity_check", "role = 'contributor' OR google_subject IS NOT NULL OR descope_subject IS NOT NULL");
 
                         t.HasCheckConstraint("members_removed_check", "removal_id IS NULL OR (role = 'contributor' AND invite_hash IS NULL)");
 

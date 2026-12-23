@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 var postgres = builder.AddPostgres("postgres");
@@ -54,11 +56,23 @@ if (builder.ExecutionContext.IsRunMode)
 
 if (published != "api")
 {
-    AddHost("web", "CastIronAndCursive.Frontend", "frontend")
+    var web = AddHost("web", "CastIronAndCursive.Frontend", "frontend")
         .WithEnvironment("ApiOrigin", api.GetEndpoint("http"))
         .WaitFor(api)
         .WithHttpHealthCheck("/health")
         .WithExternalHttpEndpoints();
+
+    if (published is null && builder.ExecutionContext.IsRunMode && builder.Environment.IsDevelopment())
+    {
+        var callback = builder.AddExecutable("descope-callback", "node", root, "scripts/descope-callback.mjs")
+            .WithEnvironment("COOKBOOK_WEB_ORIGIN", web.GetEndpoint("http"))
+            .WithEnvironment("DESCOPE_PROJECT_ID", builder.Configuration["DESCOPE_PROJECT_ID"] ?? "")
+            .WaitFor(web);
+        var key = builder.Configuration["DESCOPE_MANAGEMENT_KEY"];
+        if (!string.IsNullOrWhiteSpace(key))
+            callback.WithEnvironment("DESCOPE_MANAGEMENT_KEY",
+                builder.AddParameter("descope-management-key", () => key, secret: true));
+    }
 }
 
 builder.Build().Run();

@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/descope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start hosted sign-in or email verification for a local preview guest. */
+        get: operations["BeginDescopeSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -46,6 +63,41 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SignOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect the verified identity to the current preview guest. */
+        post: operations["ConfirmPreviewEmail"];
+        /** Discard pending email verification in the local preview. */
+        delete: operations["CancelPreviewEmail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/cookbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch to another active membership linked to this signed-in Descope identity. */
+        post: operations["SelectCookbook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -239,6 +291,19 @@ export interface components {
         AcceptRequest: {
             token: null | string;
         };
+        ConfirmRequest: {
+            /** Format: uuid */
+            id: string;
+        };
+        CookbookMembership: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: uuid */
+            familyId: string;
+            name: string;
+            /** @enum {string} */
+            role: "owner" | "organizer" | "contributor";
+        };
         DirectoryMember: {
             /** Format: uuid */
             id: string;
@@ -253,6 +318,12 @@ export interface components {
             access: "active" | "pending" | "expired" | "cancelled" | "removed";
             /** Format: uuid */
             removalId: null | string;
+            emailLinked: boolean;
+        };
+        EmailConfirmation: {
+            /** Format: uuid */
+            id: string;
+            email: string;
         };
         Invitation: {
             token: string;
@@ -333,11 +404,19 @@ export interface components {
             removalId: string;
             identityVerified: boolean;
         };
+        SelectCookbookRequest: {
+            /** Format: uuid */
+            memberId: string;
+        };
         SessionResponse: {
             member: null | components["schemas"]["Member"];
             familyName: null | string;
             googleEnabled: boolean;
             preview: boolean;
+            /** @default false */
+            descopeEnabled: boolean;
+            pendingEmail?: null | components["schemas"]["EmailConfirmation"];
+            cookbooks?: null | components["schemas"]["CookbookMembership"][];
         };
         /** Format: binary */
         Stream: string;
@@ -361,6 +440,31 @@ export interface operations {
         responses: {
             /** @description Found */
             302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BeginDescopeSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -408,6 +512,167 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConfirmPreviewEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelPreviewEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SelectCookbook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectCookbookRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -476,7 +741,9 @@ export interface operations {
     ListMembers: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -512,6 +779,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path?: never;
             cookie?: never;
@@ -568,6 +836,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -613,6 +882,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -656,6 +926,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -699,6 +970,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -762,7 +1034,9 @@ export interface operations {
     ListRecipes: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -791,7 +1065,9 @@ export interface operations {
     ReadRecipe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path: {
                 id: string;
             };
@@ -833,6 +1109,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -918,6 +1195,7 @@ export interface operations {
             };
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -1023,6 +1301,7 @@ export interface operations {
             };
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -1084,7 +1363,9 @@ export interface operations {
             query?: {
                 original?: boolean;
             };
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path: {
                 id: string;
                 photoId: string;

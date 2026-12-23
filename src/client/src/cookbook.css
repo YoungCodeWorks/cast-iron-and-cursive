@@ -47,6 +47,15 @@
 .guest-access { flex-basis: 100%; margin: .3rem 0 0; color: var(--muted); text-wrap: pretty }
 .workspace main, .edition { width: var(--page-width); margin-inline: auto }
 .workspace main { flex: 1; padding-block: var(--gutter) }
+.email-confirmation, .cookbook-picker { max-width: 32rem; padding: var(--gutter); margin: 6vh auto }
+.email-confirmation h2, .cookbook-picker h2 { margin-top: .5rem }
+.email-confirmation .actions { margin-top: 1.5rem; justify-content: flex-end }
+.cookbook-picker h2 { margin-bottom: .75rem }
+.cookbook-picker button { width: 100%; margin-top: .75rem; justify-content: flex-start; text-align: left; gap: 1rem }
+.cookbook-picker button.plain { text-align: center }
+.cookbook-picker strong { font: 600 1.3rem/1.2 var(--title); color: var(--ink) }
+.cookbook-picker small { display: block; margin-top: .2rem; font-size: .95rem; color: var(--muted) }
+.cookbook-picker small::first-letter { text-transform: uppercase }
 .edition {
   display: flex;
   justify-content: space-between;
@@ -161,6 +170,7 @@
 }
 @container (max-width: 65rem) {
   .masthead { padding-block: .8rem 0; gap: .3rem .7rem; reading-flow: flex-visual }
+  header.masthead { padding-bottom: .8rem }
   .masthead h1 { margin-right: auto }
   .masthead nav { order: 1; flex-basis: 100%; justify-content: center; gap: 2rem }
   .masthead [aria-current]::after { bottom: 0 }

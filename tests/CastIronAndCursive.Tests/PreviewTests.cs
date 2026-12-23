@@ -10,9 +10,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 
-public class PreviewTests
+public partial class PreviewTests
 {
-    private static async Task<DistributedApplication> BuildAsync(string environment, CancellationToken token)
+    private static async Task<DistributedApplication> BuildAsync(string environment, CancellationToken token,
+        string? issuer = null)
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
         if (environment == "Production")
@@ -26,7 +27,11 @@ public class PreviewTests
                 .WithEnvironment("ASPNETCORE_ENVIRONMENT", environment)
                 .WithEnvironment("Authentication__Google__ClientId", "")
                 .WithEnvironment("Authentication__Google__ClientSecret", "")
-                .WithEnvironment("Family__OwnerEmail", "");
+                .WithEnvironment("Family__OwnerEmail", "")
+                .WithEnvironment("Authentication__Descope__Enabled", issuer is not null || environment == "Production" ? "true" : "false")
+                .WithEnvironment("Authentication__Descope__Issuer", issuer ?? "")
+                .WithEnvironment("Authentication__Descope__ClientId", "test-app")
+                .WithEnvironment("Authentication__Descope__ClientSecret", "test-secret");
         return await builder.BuildAsync(token);
     }
 
@@ -55,6 +60,9 @@ public class PreviewTests
         using var client = new HttpClient { BaseAddress = app.GetEndpoint("api", "http") };
         const string organizer = "/api/preview/organizer";
         var session = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
+        Assert.False(session.GetProperty("descopeEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, session.GetProperty("cookbooks").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/auth/descope", token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(organizer, null, token)).StatusCode);
         client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         if (environment == "Production")
@@ -72,6 +80,8 @@ public class PreviewTests
         Assert.Equal(HttpStatusCode.NotFound, (await remote.GetAsync("/api/me", token)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/owner", null, token)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(organizer, null, token)).StatusCode);
+        var sample = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
+        Assert.Equal(JsonValueKind.Null, sample.GetProperty("cookbooks").ValueKind);
         var book = await client.GetFromJsonAsync<JsonElement>("/api/recipes", token);
         var credits = book.GetProperty("published").EnumerateArray().ToDictionary(
             recipe => recipe.GetProperty("author").GetString()!,
