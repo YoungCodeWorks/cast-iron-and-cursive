@@ -69,15 +69,7 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
             {!signedIn && session?.preview && invite === null && <>
               <button className="primary" disabled={busy} onClick={() => run(() => preview('organizer'))}>Enter as organizer</button>
               <button disabled={busy} onClick={() => run(() => preview('contributor'))}>Enter as contributor</button>
-              {session.descopeEnabled && <>
-                <a className="primary" href="/auth/descope">Sign in with email</a>
-                <p>First time? Enter as organizer and invite yourself. After accepting, choose Link email in your account.</p>
-                <details className="preview-callback">
-                  <summary>Descope setup</summary>
-                  <label>Approved redirect URL<input readOnly value={location.origin + '/auth/descope/callback'}
-                    onFocus={event => event.target.select()} /></label>
-                </details>
-              </>}
+              {session.descopeEnabled && <a className="primary" href="/auth/descope">Sign in with email</a>}
               <p>Local preview. Changes reset with the sample database.</p>
             </>}
             {session && invite !== null && (signedIn ? <>

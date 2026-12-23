@@ -51,4 +51,4 @@ try {
 } finally {
     $secret.Dispose()
 }
-Write-Host 'Start Aspire and open web > Descope setup to copy the approved redirect URL.'
+Write-Host 'Start Aspire with DESCOPE_MANAGEMENT_KEY set. Check the descope-callback resource for the redirect URL.'

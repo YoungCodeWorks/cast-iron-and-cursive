@@ -15,7 +15,7 @@ Run the browser-enabled .NET suite. It launches `tests/browser/preview.spec.mjs`
 
 ## Preview email sign-in
 
-Use the [Descope walkthrough](../../../../docs/descope.md) for a real inbox. From **web**, copy the callback under **Descope setup**. Enter as organizer, invite a new guest and accept in another browser profile. Save a draft. Open the guest's account, choose **Link email**, verify the address and try cancelling. Repeat and confirm. Use **Sign in with email** in a fresh browser, open **My recipes** and check the draft. Remove access from **Members** and check both devices after reload.
+Use the [Descope walkthrough](../../../../docs/descope.md) for a real inbox. Check that **descope-callback** finishes and registers the exact web port. Check the signed-out page for **Sign in with email** and no provider setup controls. Enter as organizer, invite a new guest and accept in another browser profile. Save a draft. Open the guest's account, choose **Link email**, verify the address and try cancelling. Repeat and confirm. Use **Sign in with email** in a fresh browser, open **My recipes** and check the draft. Remove access from **Members** and check both devices after reload.
 
 The browser-enabled suite runs `tests/browser/email.spec.mjs` with a local OIDC provider. Inspect `artifacts/email/` for the narrow WebKit confirmation and desktop cover. The HTTP test also checks unlinked identities, duplicate links, unverified addresses, wrong audience and stale callbacks. Real inbox delivery needs a configured development project.
 
