@@ -77,7 +77,7 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
               <a href="/">Back to cookbook</a>
             </> : <>
               <button className="primary" disabled={busy} onClick={() => run(accept)}>Accept invitation</button>
-              <p>Join your family’s cookbook on this device.</p>
+              <p>Join on this device. You don’t need a Google account.</p>
             </>)}
             {!signedIn && session?.googleEnabled && invite === null && <>
               <a className="primary" href="/auth/google"><Book /> Sign in with Google</a>

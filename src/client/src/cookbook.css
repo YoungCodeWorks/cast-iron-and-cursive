@@ -44,6 +44,7 @@
   gap: .35rem 1rem;
 }
 .account span { margin-right: auto; color: var(--muted) }
+.guest-access { flex-basis: 100%; margin: .3rem 0 0; color: var(--muted); text-wrap: pretty }
 .workspace main, .edition { width: var(--page-width); margin-inline: auto }
 .workspace main { flex: 1; padding-block: var(--gutter) }
 .edition {

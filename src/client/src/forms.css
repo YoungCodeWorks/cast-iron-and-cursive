@@ -54,6 +54,20 @@
 .directory li { justify-content: space-between; padding-block: 1rem; border-top: 1px solid var(--line) }
 .directory strong { font: 600 1.25rem/1.2 var(--title) }
 .directory small::first-letter { text-transform: uppercase }
+.access {
+  width: min(28rem, 92vw);
+  padding: var(--gutter);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.access::backdrop { background: #291b13a6 }
+.access h3 { margin-top: 0 }
+.access .actions { justify-content: flex-end; margin-top: 1.5rem }
+.sheet .access label { display: flex; gap: .7rem; cursor: pointer }
+.sheet .access input { width: 1.25rem; min-height: 0; height: 1.25rem; flex: none; accent-color: var(--brick) }
 
 @container (max-width: 40rem) {
   .sheet-heading .illustration { display: none }

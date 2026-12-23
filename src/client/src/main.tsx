@@ -77,7 +77,10 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <div id="account" className="account" hidden={!accountOpen}>
             <strong>{member.name} ({member.role})</strong>
             <span>{session.familyName}</span>
-            {!member.linked && session.googleEnabled && <a href="/auth/google">Link Google</a>}
+            {!member.linked && session.googleEnabled && <>
+              <p className="guest-access">Google is optional. If you sign out or switch devices, ask your organizer for a new link. Link Google now to sign back in on your own.</p>
+              <a href="/auth/google">Link Google</a>
+            </>}
             <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
           </div>
         </div>
@@ -113,7 +116,36 @@ function App() {
     return () => window.removeEventListener('hashchange', readInvite)
   }, [])
 
-  if (session?.member && invite === null) return <Workspace member={session.member} session={session} />
+  useEffect(() => {
+    if (!session?.member) return
+    const member = session.member
+    const clear = () => setSession({ ...session, member: null, familyName: null })
+    let active = true
+    async function check() {
+      if (document.hidden) return
+      const current = await api.session().catch(() => undefined)
+      if (active && current && (current.member?.id !== member.id || current.member.role !== member.role))
+        setSession(current)
+    }
+    function imageFailed(event: Event) {
+      if (event.target instanceof HTMLImageElement && event.target.getAttribute('src')?.startsWith('/api/'))
+        void check()
+    }
+    window.addEventListener('session-ended', clear)
+    window.addEventListener('pageshow', check)
+    document.addEventListener('visibilitychange', check)
+    document.addEventListener('error', imageFailed, true)
+    return () => {
+      active = false
+      window.removeEventListener('session-ended', clear)
+      window.removeEventListener('pageshow', check)
+      document.removeEventListener('visibilitychange', check)
+      document.removeEventListener('error', imageFailed, true)
+    }
+  }, [session])
+
+  if (session?.member && invite === null)
+    return <Workspace key={session.member.id + session.member.role} member={session.member} session={session} />
   return <CookbookCover session={session} invite={invite} loadError={error} />
 }
 

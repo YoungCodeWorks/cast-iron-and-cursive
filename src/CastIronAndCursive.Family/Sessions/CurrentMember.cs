@@ -25,7 +25,7 @@ internal sealed class CurrentMember(DbContext db) : ICurrentMember
         var subject = user.FindFirstValue("google");
         return await (from m in db.Set<MemberRow>()
                       join f in db.Set<FamilyRow>() on m.FamilyId equals f.Id
-                      where m.Id == id && m.FamilyId == familyId && m.SessionVersion == version
+                      where m.Id == id && m.FamilyId == familyId && m.SessionVersion == version && m.RemovalId == null
                           && m.GoogleSubject == subject && (m.GoogleSubject != null || m.Role == "contributor")
                       select new Session(new Member(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null),
                           f.Name, m.SessionVersion))

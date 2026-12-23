@@ -18,6 +18,8 @@ internal sealed class MemberRow
     public required string Role { get; set; }
     public string? GoogleSubject { get; set; }
     public Guid SessionVersion { get; set; }
+    public Guid? RemovalId { get; set; }
+    public bool InvitationCancelled { get; set; }
     public byte[]? InviteHash { get; set; }
     public DateTimeOffset? InviteExpiresAt { get; set; }
 }
@@ -40,6 +42,7 @@ public static class FamilySchema
             table.HasCheckConstraint("members_organizer_identity_check", "role = 'contributor' OR google_subject IS NOT NULL");
             table.HasCheckConstraint("members_invite_expiration_check", "(invite_hash IS NULL) = (invite_expires_at IS NULL)");
             table.HasCheckConstraint("members_linked_invite_check", "google_subject IS NULL OR invite_hash IS NULL");
+            table.HasCheckConstraint("members_removed_check", "removal_id IS NULL OR (role = 'contributor' AND invite_hash IS NULL)");
         });
         members.Property(m => m.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
         members.Property(m => m.FamilyId).HasColumnName("family_id");
@@ -47,6 +50,8 @@ public static class FamilySchema
         members.Property(m => m.Role).HasColumnName("role");
         members.Property(m => m.GoogleSubject).HasColumnName("google_subject");
         members.Property(m => m.SessionVersion).HasColumnName("session_version").HasDefaultValueSql("gen_random_uuid()");
+        members.Property(m => m.RemovalId).HasColumnName("removal_id");
+        members.Property(m => m.InvitationCancelled).HasColumnName("invitation_cancelled").HasDefaultValue(false);
         members.Property(m => m.InviteHash).HasColumnName("invite_hash");
         members.Property(m => m.InviteExpiresAt).HasColumnName("invite_expires_at");
         members.HasAlternateKey(m => new { m.FamilyId, m.Id });

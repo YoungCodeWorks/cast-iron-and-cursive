@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- Bootstrap the first owner, invite contributors and link a Google account for a return visit.
+- Bootstrap the first owner and invite contributors. Check that the invitation and guest account explain how to participate without Google and how to return after signing out.
 - Save and resume a recipe, credit a different cook and submit for review.
 - Approve, return or archive a submission. Retain the last published recipe through revisions.
 
@@ -15,6 +15,14 @@ Sign in as the owner. In **Members**, create an invitation. Open it in a separat
 Run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1` from the root. The fixture launches the app with a loopback Google substitute. Each phone emulation has a separate owner, contributor and reader browser session. The contributor reopens a saved draft. The reader must see no pending recipe, then ½ tsp salt, still ½ tsp while a revision awaits approval, and finally ¼ tsp. Check wrapping of the long biscuit title and all fractions. The newly approved dish photo and cook credit should appear together in the featured recipe. Earlier approved dishes may already be in the cookbook. Inspect the sign-in, invitation, members, entry, review, cookbook, approved and revised PNGs and accessibility snapshots in `artifacts/family/`.
 
 Direct API tests compare `/openapi/v1.json` with the published contract. Aspire builds and runs the EF migration bundle before the API starts. Database tests apply the deployment script twice. On a separate empty database, they run two copies of the bundle concurrently, repeat the update with `--connection` pointing to a different port from the configured preview, then roll back to zero and migrate forward again. Verify that no sample family or recipes appear on the overridden connection. The production profile test targets migration zero to verify that the API starts with pending migrations. The suite also exercises simultaneous decisions and invitation acceptance, expired and revoked invitations, Google linking, account isolation, return, resubmission and archive. For content changes apply [verify-recipe-fidelity](../../verify-recipe-fidelity/SKILL.md).
+
+## Remove and restore access
+
+From **Members**, invite a synthetic contributor and confirm their row changes from pending to active after acceptance and a directory refresh. Start an unsaved draft on the contributor's device. On the organizer's phone open **Remove access**, cancel with Escape, then reopen and confirm. Check the name and consequences fit at 320 CSS pixels. The removed row offers **Invite back** and no replacement link. Saving the old draft should return the contributor to the signed-out cover without a navigation prompt.
+
+Check that **Create new link** stays disabled until the organizer confirms private identity verification. Redeem the new link. Inspect the remove and restore PNGs in the contributor access runs in `artifacts/family/`. Keep invitations out of screenshots. The fixture tears down all synthetic profiles.
+
+The direct API checks cover two devices with a copied guest cookie and two independent Google sessions, access to both photo sizes, a callback in flight, other relatives, retained drafts and published credits. They simulate restoring pre-removal member rows and reapplying the private removal record before allowing access. A full hosted backup restore still requires the operator rehearsal in [family access](../../../../docs/access.md#before-reopening-a-restored-database).
 
 ## Gotchas
 

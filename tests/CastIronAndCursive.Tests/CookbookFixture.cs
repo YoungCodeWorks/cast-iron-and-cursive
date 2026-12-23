@@ -63,14 +63,17 @@ public sealed class CookbookFixture : IAsyncLifetime
     internal static CookbookDbContext OpenDatabase(string connectionString) =>
         new(new DbContextOptionsBuilder<CookbookDbContext>().UseNpgsql(connectionString).Options);
 
-    public HttpClient Session()
+    public HttpClient Session(System.Net.CookieContainer? cookies = null)
     {
-        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = Api };
+        var client = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false, CookieContainer = cookies ?? new()
+        }) { BaseAddress = Api };
         client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         return client;
     }
 
-    public async Task Login(HttpClient client, string subject = "owner", bool allowed = true)
+    public async Task<Uri> BeginLogin(HttpClient client, string subject)
     {
         using var challenge = await client.GetAsync("/auth/google");
         var redirect = challenge.Headers.Location!;
@@ -78,7 +81,12 @@ public sealed class CookbookFixture : IAsyncLifetime
         using var consent = await client.GetAsync(QueryHelpers.AddQueryString(redirect.AbsoluteUri, "identity", subject));
         var callback = consent.Headers.Location!;
         Assert.Equal(Api.Authority, callback.Authority);
-        using var finish = await client.GetAsync(callback);
+        return callback;
+    }
+
+    public async Task Login(HttpClient client, string subject = "owner", bool allowed = true)
+    {
+        using var finish = await client.GetAsync(await BeginLogin(client, subject));
         Assert.Equal(allowed ? "/" : "/?auth=failed", finish.Headers.Location?.OriginalString);
     }
 

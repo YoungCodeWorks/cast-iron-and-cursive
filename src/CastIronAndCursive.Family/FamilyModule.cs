@@ -48,6 +48,7 @@ public static class FamilyModule
         ListMembers.Map(organizers);
         IssueInvitation.Map(organizers);
         RevokeInvitation.Map(organizers);
+        ContributorAccess.Map(organizers);
     }
 
     public static Task<bool> HasFamiliesAsync(DbContext db, CancellationToken token = default) =>
