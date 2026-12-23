@@ -67,18 +67,21 @@ export async function syncCallback(descope, projectId, client, previous, isStopp
   if (!approvedRedirectUrls.includes(client.callback) || keep.length !== approvedRedirectUrls.length) {
     // Descope replaces the application settings. Stop if the project has added custom settings.
     const fields = ['id', 'name', 'description', 'appType', 'createdTime', 'enabled', 'oidcSettings']
-    const oidc = ['clientId', 'clientType', 'issuer', 'discoveryUrl', 'loginPageUrl', 'approvedRedirectUrls', 'jwtBearerSettings']
-    if (Object.keys(app).some(key => !fields.includes(key)) ||
-        Object.keys(app.oidcSettings).some(key => !oidc.includes(key)) ||
-        Object.keys(app.oidcSettings.jwtBearerSettings ?? {}).length || !app.id || !loginPageUrl) throw new Error()
+    const oidc = ['clientId', 'clientType', 'issuer', 'discoveryUrl', 'loginPageUrl', 'approvedRedirectUrls', 'noScopeBehavior']
+    const empty = value => value == null || value === false || value === '' ||
+      (Array.isArray(value) ? !value.length : typeof value === 'object' && Object.values(value).every(empty))
+    const custom = (settings, known) => Object.entries(settings).some(([key, value]) => !known.includes(key) && !empty(value))
+    if (custom(app, fields) || custom(app.oidcSettings, oidc) || !app.id || !loginPageUrl) throw new Error()
     const { id, name, description, enabled } = app
-    await descope.updateApp({ id, name, description, enabled, clientType, loginPageUrl, approvedRedirectUrls: keep })
+    const { noScopeBehavior } = app.oidcSettings
+    await descope.updateApp({ id, name, description, enabled, clientType, loginPageUrl, noScopeBehavior, approvedRedirectUrls: keep })
     const saved = await readApp()
-    if (saved.id !== id || !keep.every(url => saved.oidcSettings.approvedRedirectUrls?.includes(url))) throw new Error()
+    if (saved.id !== id || saved.oidcSettings.noScopeBehavior !== noScopeBehavior ||
+        !keep.every(url => saved.oidcSettings.approvedRedirectUrls?.includes(url))) throw new Error()
   }
 
   managed.add(client.callback)
-  return { clientId: client.clientId, callbacks: keep.filter(url => managed.has(url)) }
+  return { projectId, clientId: client.clientId, callbacks: keep.filter(url => managed.has(url)) }
 }
 
 async function register(client) {

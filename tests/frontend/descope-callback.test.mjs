@@ -64,6 +64,19 @@ test('retire only stopped callbacks recorded by this checkout and skip repeat wr
   assert.equal(writes.length, 1)
 })
 
+test('recognize empty Descope defaults and preserve the scope policy when changing ports', async () => {
+  const { app, writes, call } = provider()
+  Object.assign(app, { logo: '', samlSettings: null, trustedAppIds: [] })
+  Object.assign(app.oidcSettings, {
+    claims: [], clientSecret: '', forcePkce: false, jwtBearerSettings: { issuers: {}, jwtBearerGrantTypeAudienceToUse: '' },
+    noScopeBehavior: 'legacyNoScopePolicy',
+  })
+  const state = await syncCallback(call, client.projectId, client)
+  assert.equal(state.projectId, client.projectId)
+  assert.equal(writes[0].noScopeBehavior, 'legacyNoScopePolicy')
+  assert.equal('clientSecret' in writes[0], false)
+})
+
 test('preserve unknown settings and refuse production or another application', async () => {
   const { project, app, writes, call } = provider()
   const sync = () => syncCallback(call, client.projectId, client)

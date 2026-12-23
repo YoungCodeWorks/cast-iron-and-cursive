@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { DescopeError, managementApi } from './descope-management.mjs'
 
 const [name = 'june', ...extra] = process.argv.slice(2)
@@ -11,7 +12,10 @@ if (!process.stdout.isTTY) {
 }
 
 try {
-  const api = managementApi(process.env.DESCOPE_PROJECT_ID)
+  const projectId = process.env.DESCOPE_PROJECT_ID || await readFile(
+    new URL('../artifacts/descope-callback.json', import.meta.url), 'utf8',
+  ).then(text => JSON.parse(text).projectId).catch(() => undefined)
+  const api = managementApi(projectId)
   console.log(name + '@example.test', await api.testCode(name))
 } catch (error) {
   console.error(error instanceof DescopeError ? error.message : 'Could not reach the Descope test-user API.')
