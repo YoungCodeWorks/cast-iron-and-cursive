@@ -72,7 +72,7 @@ test('the frontend proxies session requests to an independently published API', 
   const session = page.waitForResponse(`${origin}/api/me`)
   await page.goto(origin)
   expect(await (await session).json()).toEqual({
-    member: null, familyName: null, googleEnabled: false, preview: false, descopeEnabled: false, pendingEmail: null,
+    member: null, familyName: null, googleEnabled: false, preview: false, descopeEnabled: false, pendingEmail: null, cookbooks: null,
   })
   expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Cast-Iron-Cursive': '1' } })).status()).toBe(404)
   await expect(page.getByRole('alert')).toHaveCount(0)

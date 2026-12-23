@@ -1,22 +1,25 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 
 namespace CastIronAndCursive.Family;
 
 public sealed record EmailConfirmation(Guid Id, string Email);
 public sealed record SessionResponse(Member? Member, string? FamilyName, bool GoogleEnabled, bool Preview,
-    bool DescopeEnabled = false, EmailConfirmation? PendingEmail = null);
+    bool DescopeEnabled = false, EmailConfirmation? PendingEmail = null, CookbookMembership[]? Cookbooks = null);
 
 internal static class SessionEndpoints
 {
     public static void Map(RouteGroupBuilder api, bool googleEnabled, bool preview)
     {
-        api.MapGet("/me", async (HttpContext context, CurrentMember current, DescopeSettings descope, CancellationToken token) =>
+        api.MapGet("/me", async (HttpContext context, CurrentMember current, DbContext db, DescopeSettings descope, CancellationToken token) =>
         {
             var session = await current.ReadSessionAsync(context, token);
             var pending = await DescopeSignIn.PendingAsync(context, session, descope);
+            var cookbooks = session?.DescopeSubject is { } subject && descope.Issuer is { } issuer
+                ? await SelectCookbook.ListAsync(db, issuer, subject, token) : null;
             return TypedResults.Ok(new SessionResponse(session?.Member, session?.FamilyName, googleEnabled, preview,
-                descope.Enabled, pending?.Confirmation));
+                descope.Enabled, pending?.Confirmation, cookbooks));
         }).WithName("GetSession");
 
         api.MapPost("/logout", async (HttpContext context, DescopeSettings descope) =>

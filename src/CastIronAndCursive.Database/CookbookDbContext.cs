@@ -29,9 +29,10 @@ internal sealed class CookbookDesignFactory : IDesignTimeDbContextFactory<Cookbo
         var preview = FamilyModule.UsePreview(config, builder.Environment);
         var connection = config.GetConnectionString(preview ? "preview" : "cookbook");
         var options = new DbContextOptionsBuilder<CookbookDbContext>().UseNpgsql(connection, postgres =>
-            postgres.EnableRetryOnFailure(maxRetryCount: 1, maxRetryDelay: TimeSpan.Zero,
+            // Concurrent bundles can race on successive migrations, including dropping a replaced index.
+            postgres.EnableRetryOnFailure(maxRetryCount: 4, maxRetryDelay: TimeSpan.FromSeconds(1),
                 errorCodesToAdd: [PostgresErrorCodes.DuplicateColumn, PostgresErrorCodes.DuplicateTable,
-                    PostgresErrorCodes.DuplicateObject]));
+                    PostgresErrorCodes.DuplicateObject, PostgresErrorCodes.UndefinedObject]));
         if (preview)
         {
             var expected = new NpgsqlConnectionStringBuilder(connection);

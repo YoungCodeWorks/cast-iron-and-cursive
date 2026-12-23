@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CastIronAndCursive.Family;
 
-internal sealed record Session(Member Member, string FamilyName, Guid Version);
+internal sealed record Session(Member Member, string FamilyName, Guid Version, string? DescopeSubject);
 
 internal sealed class CurrentMember(DbContext db, DescopeSettings descope) : ICurrentMember
 {
@@ -24,21 +24,22 @@ internal sealed class CurrentMember(DbContext db, DescopeSettings descope) : ICu
 
         var subject = user.FindFirstValue("google");
         var descopeId = user.FindFirstValue("descope");
-        if (descopeId is not null && !descope.Enabled)
+        var issuer = user.FindFirstValue("descopeIssuer");
+        if (descope.Enabled && subject is not null ||
+            descopeId is not null && (!descope.Enabled || issuer != descope.Issuer))
             return null;
-        var issuer = descopeId is null ? null : descope.Issuer;
         return await (from m in db.Set<MemberRow>()
                       join f in db.Set<FamilyRow>() on m.FamilyId equals f.Id
                       where m.Id == id && m.FamilyId == familyId && m.SessionVersion == version && m.RemovalId == null
-                          && m.GoogleSubject == subject && (m.GoogleSubject != null || m.Role == "contributor")
+                          && m.GoogleSubject == subject && (m.GoogleSubject != null || m.DescopeSubject != null || m.Role == "contributor")
                           && m.DescopeSubject == descopeId && m.DescopeIssuer == issuer
                       select new Session(new Member(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null || m.DescopeSubject != null),
-                          f.Name, m.SessionVersion))
+                          f.Name, m.SessionVersion, m.DescopeSubject))
             .SingleOrDefaultAsync(token);
     }
 
     public static Task SignInAsync(HttpContext context, Guid id, Guid familyId, Guid version, string? subject,
-        string? descopeSubject = null)
+        string? descopeSubject = null, string? descopeIssuer = null)
     {
         var identity = new ClaimsIdentity(Cookies);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
@@ -47,7 +48,10 @@ internal sealed class CurrentMember(DbContext db, DescopeSettings descope) : ICu
         if (subject is not null)
             identity.AddClaim(new Claim("google", subject));
         if (descopeSubject is not null)
+        {
             identity.AddClaim(new Claim("descope", descopeSubject));
+            identity.AddClaim(new Claim("descopeIssuer", descopeIssuer ?? throw new ArgumentNullException(nameof(descopeIssuer))));
+        }
 
         return context.SignInAsync(Cookies, new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = true });

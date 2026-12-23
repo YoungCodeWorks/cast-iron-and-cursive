@@ -11,10 +11,16 @@ export type Photo = Schemas['RecipePhoto']
 export type RecipeChange = Schemas['RecipeChange']
 export type Collection = Schemas['RecipeCollection']
 
+let activeMemberId: string | undefined
+
+export function setActiveMember(id: string | undefined) {
+  activeMemberId = id
+}
+
 export const api = {
   config: () => request<{ hasApi: boolean }>('/client-config'),
   session: () => request<Session>('/api/me'),
-  preview: (role: 'organizer' | 'contributor') => request('/api/preview/' + role, 'POST'),
+  selectCookbook: (body: Schemas['SelectCookbookRequest']) => request('/api/me/cookbook', 'POST', body),
   logout: () => request('/api/logout', 'POST'),
   confirmEmail: (body: Schemas['ConfirmRequest']) => request('/api/me/email', 'POST', body),
   cancelEmail: () => request('/api/me/email', 'DELETE'),
@@ -37,13 +43,18 @@ export const api = {
 
 function request<T = void>(url: string, method?: string, body?: object, signal?: AbortSignal): Promise<T>
 async function request(url: string, method = 'GET', body?: object, signal?: AbortSignal): Promise<unknown> {
+  const headers: Record<string, string> = {}
+  if (activeMemberId && url.startsWith('/api/') && url !== '/api/me' && url !== '/api/logout')
+    headers['X-Cookbook-Member'] = activeMemberId
+  if (method !== 'GET') {
+    headers['Content-Type'] = body instanceof File ? body.type : 'application/json'
+    headers['X-Cast-Iron-Cursive'] = '1'
+  }
   const response = await fetch(url, {
     method,
     signal,
     cache: 'no-store',
-    headers: method === 'GET' ? {} : {
-      'Content-Type': body instanceof File ? body.type : 'application/json', 'X-Cast-Iron-Cursive': '1',
-    },
+    headers,
     body: body instanceof File ? body : JSON.stringify(body),
   })
   if (!response.ok) {

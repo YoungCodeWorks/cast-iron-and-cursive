@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/cookbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch to another active membership linked to this signed-in Descope identity. */
+        post: operations["SelectCookbook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accept": {
         parameters: {
             query?: never;
@@ -278,6 +295,15 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        CookbookMembership: {
+            /** Format: uuid */
+            memberId: string;
+            /** Format: uuid */
+            familyId: string;
+            name: string;
+            /** @enum {string} */
+            role: "owner" | "organizer" | "contributor";
+        };
         DirectoryMember: {
             /** Format: uuid */
             id: string;
@@ -378,6 +404,10 @@ export interface components {
             removalId: string;
             identityVerified: boolean;
         };
+        SelectCookbookRequest: {
+            /** Format: uuid */
+            memberId: string;
+        };
         SessionResponse: {
             member: null | components["schemas"]["Member"];
             familyName: null | string;
@@ -386,6 +416,7 @@ export interface components {
             /** @default false */
             descopeEnabled: boolean;
             pendingEmail?: null | components["schemas"]["EmailConfirmation"];
+            cookbooks?: null | components["schemas"]["CookbookMembership"][];
         };
         /** Format: binary */
         Stream: string;
@@ -493,6 +524,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path?: never;
             cookie?: never;
@@ -588,6 +620,66 @@ export interface operations {
             };
         };
     };
+    SelectCookbook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectCookbookRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AcceptInvitation: {
         parameters: {
             query?: never;
@@ -649,7 +741,9 @@ export interface operations {
     ListMembers: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -685,6 +779,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path?: never;
             cookie?: never;
@@ -741,6 +836,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -786,6 +882,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -829,6 +926,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -872,6 +970,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -935,7 +1034,9 @@ export interface operations {
     ListRecipes: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -964,7 +1065,9 @@ export interface operations {
     ReadRecipe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path: {
                 id: string;
             };
@@ -1006,6 +1109,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -1091,6 +1195,7 @@ export interface operations {
             };
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -1196,6 +1301,7 @@ export interface operations {
             };
             header: {
                 "X-Cast-Iron-Cursive": "1";
+                "X-Cookbook-Member"?: string;
             };
             path: {
                 id: string;
@@ -1257,7 +1363,9 @@ export interface operations {
             query?: {
                 original?: boolean;
             };
-            header?: never;
+            header?: {
+                "X-Cookbook-Member"?: string;
+            };
             path: {
                 id: string;
                 photoId: string;

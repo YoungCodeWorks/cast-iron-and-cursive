@@ -1,21 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/fraunces/latin-600.css'
 import '@fontsource/caveat/latin-500.css'
 import './theme.css'
 import './cookbook.css'
 import './forms.css'
-import { Wordmark } from './Artwork'
+import { Book, Wordmark } from './Artwork'
 import { CookbookCover } from './CookbookCover'
-import { api, useRequest, type Member, type Session } from './api'
+import { api, setActiveMember, useRequest, type Member, type Session } from './api'
 import { Members } from './Members'
 import { RecipeBook } from './RecipeBook'
 
 const tabs = { published: 'Cookbook', mine: 'My recipes', pending: 'Review', members: 'Members' }
-type Page = keyof typeof tabs | 'add' | 'cover'
+type Page = keyof typeof tabs | 'add' | 'cover' | 'choose'
 
 function Workspace({ member, session }: { member: Member; session: Session }) {
-  const [{ page, revision }, setView] = useState<{ page: Page; revision: number }>({ page: 'published', revision: 0 })
+  const cookbooks = session.cookbooks ?? []
+  const [{ page, revision }, setView] = useState<{ page: Page; revision: number }>(() => ({
+    page: cookbooks.length > 1 && new URLSearchParams(location.search).get('choose') === 'cookbook' ? 'choose' : 'published',
+    revision: 0,
+  }))
   const [dirty, setDirty] = useState(false)
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(0)
@@ -47,6 +51,34 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
     location.replace('/')
   }
 
+  async function selectCookbook(memberId: string) {
+    await api.selectCookbook({ memberId })
+    location.replace('/')
+  }
+
+  if (page === 'choose') return (
+    <div className="book-shell workspace">
+      <header className="masthead"><h1 className="brand"><Wordmark /></h1></header>
+      <main>
+        <section className="cookbook-picker stitched">
+          <p className="section">Signed in as {member.name}</p>
+          <h2>Choose a cookbook</h2>
+          {error && <p role="alert">{error}</p>}
+          {cookbooks.map(book =>
+            <button key={book.memberId} disabled={busy} onClick={() => run(() => selectCookbook(book.memberId))}>
+              <Book />
+              <span>
+                <strong>{book.name}</strong>
+                <small>{book.role}{revision > 0 && book.memberId === member.id && ' (current)'}</small>
+              </span>
+            </button>
+          )}
+          <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
+        </section>
+      </main>
+    </div>
+  )
+
   if (page === 'cover') return (
     <CookbookCover session={session} invite={null} openBook={() => navigate('published')} />
   )
@@ -77,6 +109,8 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <div id="account" className="account" hidden={!accountOpen}>
             <strong>{member.name} ({member.role})</strong>
             <span>{session.familyName}</span>
+            {cookbooks.length > 1 &&
+              <button className="plain" disabled={busy} onClick={() => navigate('choose')}>Switch cookbook</button>}
             {!member.linked && session.descopeEnabled && <>
               <p className="guest-access">Link your email to reopen your drafts on another device. Descope will verify your address.</p>
               <a href="/auth/descope">Link email</a>
@@ -139,6 +173,8 @@ function App() {
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite'))
   const { run, error } = useRequest()
 
+  useLayoutEffect(() => setActiveMember(session?.member?.id), [session?.member?.id])
+
   useEffect(() => {
     run(async () => {
       const { hasApi } = await api.config()
@@ -151,15 +187,12 @@ function App() {
 
   useEffect(() => {
     if (!session?.member) return
-    const { member, pendingEmail } = session
-    const clear = () => setSession({ ...session, member: null, familyName: null, pendingEmail: null })
+    const clear = () => setSession({ ...session, member: null, familyName: null, pendingEmail: null, cookbooks: null })
     let active = true
     async function check() {
       if (document.hidden) return
       const current = await api.session().catch(() => undefined)
-      if (active && current && (current.member?.id !== member.id || current.member.role !== member.role ||
-        current.member.linked !== member.linked || current.pendingEmail?.id !== pendingEmail?.id))
-        setSession(current)
+      if (active && current) setSession(current)
     }
     function imageFailed(event: Event) {
       if (event.target instanceof HTMLImageElement && event.target.getAttribute('src')?.startsWith('/api/'))

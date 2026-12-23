@@ -41,13 +41,14 @@ public static class FamilySchema
             table.HasCheckConstraint("members_name_check", "btrim(name) <> ''");
             table.HasCheckConstraint("members_role_check", "role IN ('owner', 'organizer', 'contributor')");
             table.HasCheckConstraint("members_google_subject_check", "btrim(google_subject) <> ''");
-            table.HasCheckConstraint("members_organizer_identity_check", "role = 'contributor' OR google_subject IS NOT NULL");
+            table.HasCheckConstraint("members_organizer_identity_check",
+                "role = 'contributor' OR google_subject IS NOT NULL OR descope_subject IS NOT NULL");
             table.HasCheckConstraint("members_invite_expiration_check", "(invite_hash IS NULL) = (invite_expires_at IS NULL)");
             table.HasCheckConstraint("members_linked_invite_check", "google_subject IS NULL OR invite_hash IS NULL");
             table.HasCheckConstraint("members_removed_check", "removal_id IS NULL OR (role = 'contributor' AND invite_hash IS NULL)");
             table.HasCheckConstraint("members_descope_identity_check",
                 "(descope_subject IS NULL) = (descope_issuer IS NULL) AND (descope_subject IS NULL OR " +
-                "(role = 'contributor' AND google_subject IS NULL AND invite_hash IS NULL AND removal_id IS NULL))");
+                "(google_subject IS NULL AND invite_hash IS NULL AND removal_id IS NULL))");
         });
         members.Property(m => m.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");
         members.Property(m => m.FamilyId).HasColumnName("family_id");
@@ -56,7 +57,7 @@ public static class FamilySchema
         members.Property(m => m.GoogleSubject).HasColumnName("google_subject");
         members.Property(m => m.DescopeIssuer).HasColumnName("descope_issuer");
         members.Property(m => m.DescopeSubject).HasColumnName("descope_subject");
-        members.HasIndex(m => new { m.DescopeIssuer, m.DescopeSubject }).IsUnique();
+        members.HasIndex(m => new { m.DescopeIssuer, m.DescopeSubject, m.FamilyId }).IsUnique();
         members.Property(m => m.SessionVersion).HasColumnName("session_version").HasDefaultValueSql("gen_random_uuid()");
         members.Property(m => m.RemovalId).HasColumnName("removal_id");
         members.Property(m => m.InvitationCancelled).HasColumnName("invitation_cancelled").HasDefaultValue(false);

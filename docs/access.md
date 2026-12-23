@@ -2,15 +2,15 @@
 
 ## Try the local sample
 
-[Run Aspire](development.md#start-with-aspire) in Development with no Google client ID, Google client secret or owner email. On localhost, the cover offers Sam (organizer) and Lou (contributor). Choose **Sign out** to switch. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
+[Run Aspire](development.md#start-with-aspire) in Development with no Google client ID, Google client secret or owner email. Use the [Descope walkthrough](descope.md) to sign in as Sam and switch between cookbooks. Each cookbook grants its own permissions. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
 
-The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback, uses a separate preview cookie and enables only the two sample profiles for quick entry. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
+The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback. It uses a separate preview cookie. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
 
-To try email codes on a new preview invitation, follow the [Descope walkthrough](descope.md). This experiment is disabled outside local preview.
+The cover has no role shortcuts. The provider-free Development test fixture can still start sample sessions through the API. Enabling Descope disables those routes and rejects old sample sessions.
 
 ## Test Google sign-in locally
 
-For an automated check, follow the [development setup](development.md#verify-a-change) and run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1`. The test provider runs on loopback and needs no Google account or secrets. **Enter as organizer** on the local sample skips Google entirely.
+For an automated check, follow the [development setup](development.md#verify-a-change) and run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1`. The test provider runs on loopback and needs no Google account or secrets.
 
 For an actual Google consent screen, use a separate development project in [Google Auth Platform](https://console.cloud.google.com/auth/overview).
 

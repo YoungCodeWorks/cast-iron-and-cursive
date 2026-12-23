@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -34,6 +35,18 @@ public static class FamilyModule
     {
         GoogleSignIn.UsePublicOrigin(app);
         app.UseAuthentication();
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api") &&
+                context.Request.Headers.TryGetValue("X-Cookbook-Member", out var expected) &&
+                (!Guid.TryParse(expected, out var id) ||
+                 !Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var active) || active != id))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            await next();
+        });
     }
 
     public static void MapFamilyAccess(this WebApplication app, bool preview)
@@ -42,8 +55,9 @@ public static class FamilyModule
         SessionEndpoints.Map(api, GoogleSignIn.Enabled(app.Configuration), preview);
         GoogleSignIn.Map(app);
         DescopeSignIn.Map(app, api);
-        if (preview)
+        if (preview && !app.Services.GetRequiredService<DescopeSettings>().Enabled)
             EnterPreview.Map(api);
+        SelectCookbook.Map(api);
 
         AcceptInvitation.Map(api);
         var organizers = api.MapGroup("").AddEndpointFilter(Organizer.RequireAsync);

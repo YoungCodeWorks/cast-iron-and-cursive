@@ -2,7 +2,7 @@
   "openapi": "3.2.0",
   "info": {
     "title": "Cast Iron & Cursive",
-    "description": "Family cookbook API. Keep the session cookie from Google sign-in or invitation acceptance.",
+    "description": "Keep the sign-in or invitation session cookie. Send X-Cookbook-Member with the current member ID on scoped requests to reject stale tabs after a cookbook switch.",
     "version": "1.0.0"
   },
   "paths": {
@@ -103,6 +103,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -174,6 +182,71 @@
             "description": "Not Found"
           }
         }
+      }
+    },
+    "/api/me/cookbook": {
+      "post": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "Switch to another active membership linked to this signed-in Descope identity.",
+        "operationId": "SelectCookbook",
+        "parameters": [
+          {
+            "name": "X-Cast-Iron-Cursive",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectCookbookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
+          }
+        },
+        "security": [
+          {
+            "Session": [ ]
+          }
+        ]
       }
     },
     "/api/accept": {
@@ -251,6 +324,16 @@
           "Family"
         ],
         "operationId": "ListMembers",
+        "parameters": [
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -295,6 +378,14 @@
                 "1"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -372,6 +463,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -426,6 +525,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -476,6 +583,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -525,6 +640,14 @@
                 "1"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -586,6 +709,16 @@
         ],
         "summary": "List published recipes, your own latest revisions and any submissions you can review.",
         "operationId": "ListRecipes",
+        "parameters": [
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -627,6 +760,14 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -697,6 +838,14 @@
                 "1"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -846,6 +995,14 @@
                 "1"
               ],
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1016,6 +1173,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -1110,6 +1275,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "X-Cookbook-Member",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -1197,6 +1370,36 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CookbookMembership": {
+        "required": [
+          "memberId",
+          "familyId",
+          "name",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "organizer",
+              "contributor"
+            ],
+            "type": "string"
           }
         }
       },
@@ -1621,6 +1824,18 @@
           }
         }
       },
+      "SelectCookbookRequest": {
+        "required": [
+          "memberId"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "SessionResponse": {
         "required": [
           "member",
@@ -1665,6 +1880,15 @@
                 "$ref": "#/components/schemas/EmailConfirmation"
               }
             ]
+          },
+          "cookbooks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CookbookMembership"
+            }
           }
         }
       },

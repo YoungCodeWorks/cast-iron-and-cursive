@@ -94,7 +94,7 @@ internal static class DescopeSignIn
             options.Events.OnTicketReceived = async ticket =>
             {
                 ticket.HandleResponse();
-                ticket.Response.Redirect(await CompleteAsync(ticket, issuer) ? "/" : Failed);
+                ticket.Response.Redirect(await CompleteAsync(ticket, issuer));
             };
             options.Events.OnRemoteFailure = failure =>
             {
@@ -121,13 +121,13 @@ internal static class DescopeSignIn
         return Results.Challenge(properties, [Scheme]);
     }
 
-    private static async Task<bool> CompleteAsync(TicketReceivedContext ticket, string issuer)
+    private static async Task<string> CompleteAsync(TicketReceivedContext ticket, string issuer)
     {
         var user = ticket.Principal;
         if (user?.FindFirstValue("sub") is not { Length: > 0 and <= 255 } subject ||
             user.FindFirstValue("email") is not { Length: > 0 and <= 320 } email ||
             !bool.TryParse(user.FindFirstValue("email_verified"), out var verified) || !verified)
-            return false;
+            return Failed;
 
         var context = ticket.HttpContext;
         var token = context.RequestAborted;
@@ -135,12 +135,19 @@ internal static class DescopeSignIn
         var session = await current.ReadSessionAsync(context, token);
         ticket.Properties!.Items.TryGetValue(Version, out var version);
         if (version != session?.Version.ToString())
-            return false;
+            return Failed;
+
+        var db = context.RequestServices.GetRequiredService<DbContext>();
+        if (email.Equals("sam@example.test", StringComparison.OrdinalIgnoreCase))
+        {
+            if (session is not null || !await DescopeMemberships.BindSampleOrganizerAsync(db, issuer, subject, token))
+                return Failed;
+        }
 
         if (session is not null)
         {
             if (session.Member is not { Role: "contributor", Linked: false })
-                return false;
+                return Failed;
             var identity = new ClaimsIdentity(Pending);
             identity.AddClaim(new Claim(Version, session.Version.ToString()));
             identity.AddClaim(new Claim("issuer", issuer));
@@ -148,17 +155,17 @@ internal static class DescopeSignIn
             identity.AddClaim(new Claim("email", email));
             identity.AddClaim(new Claim("confirmation", Guid.NewGuid().ToString()));
             await context.SignInAsync(Pending, new ClaimsPrincipal(identity));
-            return true;
+            return "/";
         }
 
-        var db = context.RequestServices.GetRequiredService<DbContext>();
-        var member = await db.Set<MemberRow>().Where(m => m.DescopeIssuer == issuer && m.DescopeSubject == subject
-                && m.Role == "contributor" && m.RemovalId == null)
-            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion }).SingleOrDefaultAsync(token);
-        if (member is null)
-            return false;
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, null, subject);
-        return true;
+        var memberships = await DescopeMemberships.Active(db, issuer, subject)
+            .OrderBy(m => m.Role == "contributor").ThenBy(m => m.Id)
+            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion }).Take(2).ToArrayAsync(token);
+        if (memberships.Length == 0)
+            return Failed;
+        var member = memberships[0];
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, null, subject, issuer);
+        return memberships.Length > 1 ? "/?choose=cookbook" : "/";
     }
 
     public static Task ClearAsync(HttpContext context) => context.SignOutAsync(Pending);
@@ -215,7 +222,7 @@ internal static class DescopeSignIn
             return Results.Conflict();
         }
 
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, null, link.Subject);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, null, link.Subject, settings.Issuer);
         return Results.NoContent();
     }
 }

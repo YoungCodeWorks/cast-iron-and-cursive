@@ -71,8 +71,9 @@ public partial class PreviewTests
                 SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
                 Claims = new Dictionary<string, object>
                 {
-                    ["sub"] = grant.Subject, ["email"] = "june@example.test",
-                    ["email_verified"] = grant.Subject != "unverified", ["nonce"] = grant.Nonce
+                    ["sub"] = grant.Subject, ["nonce"] = grant.Nonce,
+                    ["email"] = grant.Subject is "sam" or "unverified-sam" or "other-sam" ? "sam@example.test" : "june@example.test",
+                    ["email_verified"] = grant.Subject is not ("unverified" or "unverified-sam")
                 }
             });
             return Results.Ok(new { access_token = "test", token_type = "Bearer", id_token = jwt });
@@ -95,7 +96,7 @@ public partial class PreviewTests
     }
 
     [Fact]
-    public async Task PreviewEmailRequiresAnInvitedGuestAndExplicitConfirmation()
+    public async Task PreviewEmailScopesAccessToVerifiedMembershipsAndConfirmedInvitations()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var token = timeout.Token;
@@ -121,12 +122,62 @@ public partial class PreviewTests
             Assert.Equal(HttpStatusCode.Found, consent.StatusCode);
             return consent.Headers.Location!;
         }
-        async Task Login(HttpClient device, string subject, bool allowed)
+        async Task Login(HttpClient device, string subject, bool allowed, string success = "/")
         {
             using var callback = await device.GetAsync(await Begin(device, subject));
-            Assert.Equal(allowed ? "/" : "/?auth=email-failed", callback.Headers.Location?.OriginalString);
+            Assert.Equal(allowed ? success : "/?auth=email-failed", callback.Headers.Location?.OriginalString);
         }
         async Task<JsonElement> Session(HttpClient device) => await device.GetFromJsonAsync<JsonElement>("/api/me");
+        async Task<HttpStatusCode> Switch(HttpClient device, Guid memberId)
+        {
+            using var response = await device.PostAsJsonAsync("/api/me/cookbook", new { memberId });
+            return response.StatusCode;
+        }
+        async Task<Guid> CheckSampleMemberships(HttpClient organizer)
+        {
+            await Login(organizer, "unverified-sam", false);
+            await Login(organizer, "sam", true, "/?choose=cookbook");
+            var session = await Session(organizer);
+            var choices = session.GetProperty("cookbooks").EnumerateArray().ToArray();
+            Assert.Equal(2, choices.Length);
+            var orchard = Assert.Single(choices, c => c.GetProperty("name").GetString() == "The Orchard Table");
+            var garden = Assert.Single(choices, c => c.GetProperty("name").GetString() == "The Garden Table");
+            var orchardId = orchard.GetProperty("memberId").GetGuid();
+            var gardenId = garden.GetProperty("memberId").GetGuid();
+            Assert.NotEqual(orchard.GetProperty("familyId").GetGuid(), garden.GetProperty("familyId").GetGuid());
+            Assert.Equal("organizer", orchard.GetProperty("role").GetString());
+            Assert.Equal("contributor", garden.GetProperty("role").GetString());
+            Assert.Equal(orchardId, session.GetProperty("member").GetProperty("id").GetGuid());
+
+            organizer.DefaultRequestHeaders.Remove("X-Cast-Iron-Cursive");
+            Assert.Equal(HttpStatusCode.Forbidden, await Switch(organizer, gardenId));
+            organizer.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
+            Assert.Equal(HttpStatusCode.NotFound, await Switch(organizer, Guid.NewGuid()));
+            Assert.Equal(HttpStatusCode.NoContent, await Switch(organizer, gardenId));
+            Assert.Equal(gardenId, (await Session(organizer)).GetProperty("member").GetProperty("id").GetGuid());
+            Assert.Equal(HttpStatusCode.Forbidden, (await organizer.GetAsync("/api/members")).StatusCode);
+            var book = await organizer.GetFromJsonAsync<JsonElement>("/api/recipes");
+            Assert.Empty(book.GetProperty("published").EnumerateArray());
+
+            using var laptop = Device();
+            await Login(laptop, "sam", true, "/?choose=cookbook");
+            var returning = await Session(laptop);
+            Assert.Equal(orchardId, returning.GetProperty("member").GetProperty("id").GetGuid());
+            Assert.Equal(2, returning.GetProperty("cookbooks").GetArrayLength());
+            Assert.Contains(returning.GetProperty("cookbooks").EnumerateArray(), c =>
+                c.GetProperty("memberId").GetGuid() == gardenId);
+
+            organizer.DefaultRequestHeaders.Add("X-Cookbook-Member", orchardId.ToString());
+            Assert.Equal(HttpStatusCode.Unauthorized, await Switch(organizer, orchardId));
+            organizer.DefaultRequestHeaders.Remove("X-Cookbook-Member");
+            Assert.Equal(gardenId, (await Session(organizer)).GetProperty("member").GetProperty("id").GetGuid());
+            Assert.Equal(HttpStatusCode.NoContent, await Switch(organizer, orchardId));
+            Assert.Equal(HttpStatusCode.OK, (await organizer.GetAsync("/api/members")).StatusCode);
+            var original = await organizer.GetFromJsonAsync<JsonElement>("/api/recipes");
+            Assert.Contains(original.GetProperty("published").EnumerateArray(), r =>
+                r.GetProperty("title").GetString() == "Summer Peach Cobbler");
+            return orchardId;
+        }
         async Task<Guid> Invite(HttpClient organizer, HttpClient device, string name)
         {
             using var issued = await organizer.PostAsJsonAsync("/api/invites", new { name });
@@ -141,11 +192,19 @@ public partial class PreviewTests
         using var second = Device();
         using var stranger = Device();
         Assert.True((await Session(phone)).GetProperty("descopeEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await Session(phone)).GetProperty("cookbooks").ValueKind);
+        Assert.Equal(HttpStatusCode.Unauthorized, await Switch(phone, Guid.NewGuid()));
+        foreach (var role in new[] { "organizer", "contributor" })
+            Assert.Equal(HttpStatusCode.NotFound, (await organizer.PostAsync($"/api/preview/{role}", null)).StatusCode);
         await Login(stranger, "guest", false);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync("/api/recipes")).StatusCode);
-        (await organizer.PostAsync("/api/preview/organizer", null)).EnsureSuccessStatusCode();
+        var orchardId = await CheckSampleMemberships(organizer);
+        await Login(stranger, "other-sam", false);
         Assert.Equal("/?auth=email-failed", (await organizer.GetAsync("/auth/descope")).Headers.Location?.OriginalString);
         var id = await Invite(organizer, phone, "June");
+        Assert.Equal(JsonValueKind.Null, (await Session(phone)).GetProperty("cookbooks").ValueKind);
+        Assert.Equal(HttpStatusCode.Forbidden, await Switch(phone, orchardId));
+        await Login(phone, "sam", false);
         await Login(phone, "unverified", false);
         await Login(phone, "wrong-app", false);
         await Login(phone, "guest", true);
@@ -161,6 +220,9 @@ public partial class PreviewTests
         Assert.Equal(HttpStatusCode.NoContent, (await phone.PostAsJsonAsync("/api/me/email", confirmation)).StatusCode);
         await Login(second, "guest", true);
         Assert.Equal(id, (await Session(second)).GetProperty("member").GetProperty("id").GetGuid());
+        var only = Assert.Single((await Session(second)).GetProperty("cookbooks").EnumerateArray());
+        Assert.Equal(id, only.GetProperty("memberId").GetGuid());
+        Assert.Equal(HttpStatusCode.NotFound, await Switch(second, orchardId));
         Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/api/members")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await organizer.PostAsync($"/api/members/{id}/invite", null)).StatusCode);
 

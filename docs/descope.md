@@ -1,6 +1,6 @@
 # Try Descope email sign-in locally
 
-This experiment lets an invited contributor return to their own drafts on another device using an email code. The organizer still uses the sample account. The experiment only runs in the local Aspire preview. It leaves hosted Google sign-in unchanged.
+In the local Aspire preview, sign in once to choose among your cookbooks. Each membership has its own role. Invited contributors can link an email and return to their drafts on another device. Hosted Google sign-in is unchanged.
 
 ## Set up a test project
 
@@ -32,7 +32,7 @@ The script normally prompts for the three application values and masks the secre
 
 In **Company Settings → Management Keys**, create a [project-level management key](https://docs.descope.com/management) scoped only to **CastIronCursive-NonProd**. Use **User Testing** for generating codes and **Infra Management – Read & Write** for loading the project and updating the OIDC application. Use a short expiry. Keep this credential separate from the OIDC client secret.
 
-Run `./scripts/Set-DescopeManagementKey.ps1` in each PowerShell session that needs management access. It reads the saved local issuer, prompts privately for the raw key and sets `DESCOPE_PROJECT_ID` and `DESCOPE_MANAGEMENT_KEY` for the current process and its children. Alternatively, provide those environment variables from your local secret manager. Never put the key in Vite settings, source control or a command line. Close the terminal to clear session-only values. Run `aspire run --detach` if you want to use the same terminal to generate codes.
+Run `./scripts/Set-DescopeManagementKey.ps1` in each PowerShell session that needs management access. It reads the saved local issuer, prompts privately for the raw key and sets `DESCOPE_PROJECT_ID` and `DESCOPE_MANAGEMENT_KEY` for the current process and its children. If your terminal already has `DESCOPE_MANAGEMENT_KEY`, skip this step. Aspire discovers the project ID from the login redirect. The code helper uses `DESCOPE_PROJECT_ID` when provided or reads the ID saved after successful callback registration in this checkout. Never put the key in Vite settings, source control or a command line. Close the terminal to clear session-only values. Run `aspire run --detach` if you want to use the same terminal to generate codes.
 
 ### Register the callback
 
@@ -40,9 +40,18 @@ During a local Development run, Aspire starts **descope-callback** after **web**
 
 If the key is unavailable or the application has additional settings the helper cannot preserve, **web** still starts. Check **descope-callback** logs and use the displayed URL (`http://localhost:<web-port>/auth/descope/callback`) in **Approved Redirect URLs** manually. Avoid wildcards. You can retry registration without restarting by setting `$env:COOKBOOK_WEB_ORIGIN` to the **web** origin from Aspire and running `node scripts/descope-callback.mjs`.
 
+## Choose a cookbook
+
+Choose **Sign in with email** and use `sam@example.test` with the [test code helper](#test-without-an-inbox). On first verified sign-in, this reserved preview address claims the sample organizer and gets a second membership. Later sign-ins must match the original Descope issuer and subject.
+
+- Choose **The Orchard Table** to organize recipes, review submissions and manage invitations.
+- Choose **The Garden Table** to contribute to a separate, initially empty cookbook.
+
+Select your initials → **Switch cookbook** to change books. A single active membership opens directly. The selected cookbook is shared across tabs in this browser. Reload a stale tab before editing. Another browser can have a different cookbook open.
+
 ## Try a round trip
 
-1. Choose **Enter as organizer** → **Members**. Enter a sample name such as June, then **Create invitation**. Open the private link in another browser profile and select **Accept invitation**. The built-in sample contributor already has a linked identity, so create a fresh guest.
+1. Choose **The Orchard Table** → **Members**. Enter a sample name such as June, then **Create invitation**. Open the private link in another browser profile and select **Accept invitation**. The built-in sample contributor already has a linked identity, so create a fresh guest.
 2. Save a sample draft. Choose the account initials → **Link email**. Enter a test address and the code in Descope. Back in the cookbook, check the address and profile, then choose **Confirm email** within five minutes. **Cancel** leaves the guest unlinked.
 3. In a fresh signed-out browser profile, open the same **web** URL and use **Sign in with email** with the same address. Check **My recipes** for the draft. A new Descope user alone gets no cookbook access.
 4. As the organizer, choose **Remove access** for June. Refresh both guest windows and try signing in again. Neither should show family content. The organizer keeps the submitted material.
@@ -51,19 +60,20 @@ If the key is unavailable or the application has additional settings the helper 
 
 The local Descope project is `CastIronCursive-NonProd`. Under **Project Settings → Test Users**, the login ID pattern is `^(june|nell|sam)@example\.test$`. Leave **Static OTP Code** off. These three addresses are reserved for synthetic tests. Descope applies the pattern to new users. It does not convert existing accounts. See [Descope test users](https://docs.descope.com/test-users) for limits and behavior.
 
-1. Open **web** from the running Aspire stack. On a new database, accept an invitation first and choose **Link email**. If you have already linked the test address in this database, choose **Sign in with email**.
-2. Enter `june@example.test`, `nell@example.test` or `sam@example.test` and choose **Continue**. The sample organizer and contributor buttons are independent of these test identities.
-3. When Descope asks for the code, run `node scripts/descope-code.mjs june` from the repo root in a private terminal. Use `nell` or `sam` for the other addresses. Enter the fresh code on the hosted page. First-time users may also see a name form. Complete **Confirm email** if linking.
+1. Open **web** from the running Aspire stack. Choose **Sign in with email** for Sam. For a new guest, first accept an invitation in a separate browser profile and choose **Link email**.
+2. Use `sam@example.test` for the sample organizer and `june@example.test` for the guest. Leave `nell@example.test` unlinked to check denied access.
+3. When Descope asks for the code, run `node scripts/descope-code.mjs sam` from the repo root in a private terminal. Use `june` or `nell` for the other addresses. Enter the fresh code on the hosted page. First-time users may also see a name form. Complete **Confirm email** if linking.
 4. Use a new code for each attempt. Avoid pasting codes or invitations into chat, logs or issues. A verified Descope identity still needs a link to a cookbook profile.
 
-The Node helper calls the [Generate OTP API](https://docs.descope.com/api/management/users/test-users/generate-otp) directly using the two environment variables. Descope generates a fresh verification code for the test address and returns it to the terminal. There is no inbox access or Codex dependency.
+The Node helper calls the [Generate OTP API](https://docs.descope.com/api/management/users/test-users/generate-otp) directly using the non-production project ID and management key. Descope generates a fresh verification code for the test address and returns it to the terminal. There is no inbox access or Codex dependency.
 
 ## Limits and troubleshooting
 
 - Missing **Sign in with email** usually means the API needs a restart, a Google or owner setting is present, or you opened a different Aspire stack.
 - A redirect error usually means the registered URL differs from the current **web** URL. For a sign-in failure, check the flow first, then the `email` scope and verified email claim, then whether this identity has actually been linked. Avoid sharing tokens or full callback URLs.
-- The app stores the issuer and subject on the guest. It never matches family members by email. The email is temporarily held in a protected confirmation cookie. App sign-out ends the local session. It does not delete the Descope account. Resetting the disposable database loses links and drafts, even if the Descope user still exists.
+- The app stores the issuer and subject on each membership. Apart from the one-time Sam setup, an email match never grants access. The email is temporarily held in a protected confirmation cookie. App sign-out ends the local session. It does not delete the Descope account. Resetting the disposable database loses links and drafts, even if the Descope user still exists.
 - Email verification proves inbox control. Someone who redeems a forwarded invitation could link their own address. Before using real family data, decide how the organizer verifies recipients, how recovery works and how to protect privileged accounts.
 - To remove the four local settings, run `./scripts/Set-DescopePreview.ps1 -Disable` and restart Aspire. Remove unused callback URLs and test users from Descope when finished.
+- Before rolling back the CookbookMemberships migration, use a fresh disposable test database. The earlier schema cannot represent a Descope organizer or two memberships for one identity.
 
 For an offline provider check after [browser test setup](development.md#verify-a-change), run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1 --filter FullyQualifiedName~PreviewEmail`. These tests use a local OIDC provider and never send email.

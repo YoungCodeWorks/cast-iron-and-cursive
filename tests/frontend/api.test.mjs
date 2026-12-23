@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { api } from '../../src/client/src/api.ts'
+import { api, setActiveMember } from '../../src/client/src/api.ts'
+
+test('send the current cookbook membership on reads and writes, even when selecting the next one', async t => {
+  setActiveMember('orchard')
+  t.after(() => setActiveMember(undefined))
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    sent.push([url, options.headers['X-Cookbook-Member']])
+    return new Response(null, { status: 204 })
+  })
+  await api.session()
+  await api.recipes()
+  await api.change('cakes', { action: 'save', version: 2 })
+  await api.selectCookbook({ memberId: 'garden' })
+  await api.logout()
+  assert.deepEqual(sent, [
+    ['/api/me', undefined],
+    ['/api/recipes', 'orchard'],
+    ['/api/recipes/cakes', 'orchard'],
+    ['/api/me/cookbook', 'orchard'],
+    ['/api/logout', undefined],
+  ])
+})
 
 test('a recipe edit sends its observed version and the write header', async t => {
   const change = { action: 'save', version: 2, title: 'Skillet corn cakes' }

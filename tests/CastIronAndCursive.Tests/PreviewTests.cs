@@ -61,6 +61,7 @@ public partial class PreviewTests
         const string organizer = "/api/preview/organizer";
         var session = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
         Assert.False(session.GetProperty("descopeEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, session.GetProperty("cookbooks").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/auth/descope", token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(organizer, null, token)).StatusCode);
         client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
@@ -79,6 +80,8 @@ public partial class PreviewTests
         Assert.Equal(HttpStatusCode.NotFound, (await remote.GetAsync("/api/me", token)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/preview/owner", null, token)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(organizer, null, token)).StatusCode);
+        var sample = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
+        Assert.Equal(JsonValueKind.Null, sample.GetProperty("cookbooks").ValueKind);
         var book = await client.GetFromJsonAsync<JsonElement>("/api/recipes", token);
         var credits = book.GetProperty("published").EnumerateArray().ToDictionary(
             recipe => recipe.GetProperty("author").GetString()!,
