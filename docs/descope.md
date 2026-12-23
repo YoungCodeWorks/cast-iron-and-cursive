@@ -36,6 +36,8 @@ Run `./scripts/Set-DescopeManagementKey.ps1` in each PowerShell session that nee
 
 ### Register the callback
 
+Start one checkout at a time when sharing an OIDC client. Descope accepts a replacement redirect list, so concurrent registrations can overwrite each other. The helper only retires URLs it added itself.
+
 During a local Development run, Aspire starts **descope-callback** after **web** is healthy. It checks that the sample uses Descope and reads the exact redirect from the web sign-in challenge. It checks the project, client ID and issuer, then updates the non-production application's **Approved Redirect URLs** directly through the Descope API. Wait for **descope-callback** to finish successfully. It skips an unchanged URL, preserves other redirects and retires stopped localhost callbacks recorded for this checkout in `artifacts/descope-callback.json`. If you clear that file, remove any obsolete entries manually.
 
 If the key is unavailable or the application has additional settings the helper cannot preserve, **web** still starts. Check **descope-callback** logs and use the displayed URL (`http://localhost:<web-port>/auth/descope/callback`) in **Approved Redirect URLs** manually. Avoid wildcards. You can retry registration without restarting by setting `$env:COOKBOOK_WEB_ORIGIN` to the **web** origin from Aspire and running `node scripts/descope-callback.mjs`.

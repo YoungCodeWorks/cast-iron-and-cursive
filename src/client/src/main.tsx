@@ -187,24 +187,27 @@ function App() {
 
   useEffect(() => {
     if (!session?.member) return
-    const clear = () => setSession({ ...session, member: null, familyName: null, pendingEmail: null, cookbooks: null })
+    const signedOut = { ...session, member: null, familyName: null, pendingEmail: null, cookbooks: null }
     let active = true
-    async function check() {
-      if (document.hidden) return
+    async function check(event?: Event) {
+      const denied = event?.type === 'session-denied'
+      if (document.hidden && !denied) return
       const current = await api.session().catch(() => undefined)
-      if (active && current) setSession(current)
+      if (!active) return
+      if (current) setSession(current)
+      else if (denied) setSession(signedOut)
     }
     function imageFailed(event: Event) {
       if (event.target instanceof HTMLImageElement && event.target.getAttribute('src')?.startsWith('/api/'))
         void check()
     }
-    window.addEventListener('session-ended', clear)
+    window.addEventListener('session-denied', check)
     window.addEventListener('pageshow', check)
     document.addEventListener('visibilitychange', check)
     document.addEventListener('error', imageFailed, true)
     return () => {
       active = false
-      window.removeEventListener('session-ended', clear)
+      window.removeEventListener('session-denied', check)
       window.removeEventListener('pageshow', check)
       document.removeEventListener('visibilitychange', check)
       document.removeEventListener('error', imageFailed, true)

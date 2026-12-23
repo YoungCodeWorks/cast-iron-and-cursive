@@ -58,7 +58,7 @@ async function request(url: string, method = 'GET', body?: object, signal?: Abor
     body: body instanceof File ? body : JSON.stringify(body),
   })
   if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new Event('session-ended'))
+    if (response.status === 401 && url !== '/api/me') window.dispatchEvent(new Event('session-denied'))
     const message = (await response.json().catch(() => null))?.error
     throw new Error(message || 'Unable to complete this request. Please try again.')
   }

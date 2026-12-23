@@ -80,7 +80,7 @@ export async function syncCallback(descope, projectId, client, previous, isStopp
         !keep.every(url => saved.oidcSettings.approvedRedirectUrls?.includes(url))) throw new Error()
   }
 
-  managed.add(client.callback)
+  if (!approvedRedirectUrls.includes(client.callback)) managed.add(client.callback)
   return { projectId, clientId: client.clientId, callbacks: keep.filter(url => managed.has(url)) }
 }
 

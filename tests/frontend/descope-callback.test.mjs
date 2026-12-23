@@ -64,6 +64,14 @@ test('retire only stopped callbacks recorded by this checkout and skip repeat wr
   assert.equal(writes.length, 1)
 })
 
+test('keep a manually registered callback after using it and moving to another port', async () => {
+  const { call, writes } = provider([old])
+  const state = await syncCallback(call, client.projectId, { ...client, callback: old })
+  assert.deepEqual(state.callbacks, [])
+  await syncCallback(call, client.projectId, client, state, async () => true)
+  assert.deepEqual(writes[0].approvedRedirectUrls, [old, client.callback])
+})
+
 test('recognize empty Descope defaults and preserve the scope policy when changing ports', async () => {
   const { app, writes, call } = provider()
   Object.assign(app, { logo: '', samlSettings: null, trustedAppIds: [] })

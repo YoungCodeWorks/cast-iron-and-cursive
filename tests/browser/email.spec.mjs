@@ -8,11 +8,13 @@ const link = (page, name) => page.getByRole('link', { name, exact: true })
 
 test('choose a cookbook, invite a relative and return to a private draft on desktop', async ({ browser, connectOptions }, info) => {
   const mobile = await launch(webkit, connectOptions)
-  const organizer = await browser.newPage()
+  const organizerContext = await browser.newContext()
+  const organizer = await organizerContext.newPage()
+  const otherTab = await organizerContext.newPage()
   const phone = await mobile.newPage(devices['iPhone 13'])
   const desktop = await browser.newPage()
   try {
-    for (const page of [organizer, phone, desktop]) {
+    for (const page of [organizer, otherTab, phone, desktop]) {
       await page.route('**/*', route =>
         [new URL(origin).origin, provider].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort())
     }
@@ -35,8 +37,17 @@ test('choose a cookbook, invite a relative and return to a private draft on desk
     await expect(garden).toHaveAccessibleName(/contributor/i)
     await expect(button(organizer, 'Sign out')).toBeVisible()
     await organizer.screenshot({ path: info.outputPath('choose-cookbook.png'), scale: 'css' })
+    await otherTab.goto(origin)
+    await expect(button(otherTab, 'Members')).toBeVisible()
     await garden.click()
     await expect(organizer.getByText('Approved recipes will appear here.')).toBeVisible()
+    const denied = otherTab.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/members' && response.status() === 401)
+    await button(otherTab, 'Members').click()
+    await denied
+    await expect(otherTab.getByText('Approved recipes will appear here.')).toBeVisible()
+    await expect(button(otherTab, 'Members')).toHaveCount(0)
+    await otherTab.close()
     await organizer.reload()
     await expect(organizer.getByText('Approved recipes will appear here.')).toBeVisible()
     await expect(button(organizer, 'Members')).toHaveCount(0)
@@ -97,6 +108,6 @@ test('choose a cookbook, invite a relative and return to a private draft on desk
     await phone.close()
     await mobile.close()
     await desktop.close()
-    await organizer.close()
+    await organizerContext.close()
   }
 })
