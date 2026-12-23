@@ -66,7 +66,7 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute f
 
 The client tests include a standalone host check. To run them without Playwright, first run `dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend`, then `npm --prefix src/client test`.
 
-CI starts three jobs in parallel. **Images** builds both [Railway images](deployment.md#build-directly-on-railway), starts each on an assigned port and checks readiness, the frontend page and the migration executable.
+CI starts three jobs in parallel. **Images** builds both [Railway images](deployment.md#build-directly-on-railway), starts each on an assigned port and checks readiness and the migration executable. It verifies the public beta notice and checks that the frontend returns 404 for session and sign-in routes on the public host.
 
 **Frontend** checks the generated types, publishes the client and host, and tests client requests and the published site. **Backend** publishes the API, checks migrations and runs the unit and integration tests with `CAST_IRON_AND_CURSIVE_PUBLISHED=api`. Aspire starts the published API without the frontend.
 

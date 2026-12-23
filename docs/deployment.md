@@ -2,24 +2,34 @@
 
 These instructions are for authorized deployments of Cast Iron & Cursive. See the [full license terms](../LICENSE).
 
+## Deploy the public beta notice
+
+Only the public landing page is exempt from the [security review for automatic deployments](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34). Keep the app hostname unattached, `ApiOrigin` unset and the API, database, storage and Google credentials out of this deployment. The exemption ends before connecting a backend or inviting families.
+
+1. Use a single `frontend` service. Set `CookbookHost=app.castironandcursive.com` before exposing it. This reserves the cookbook for that hostname. Without this variable the frontend shows the regular cookbook cover.
+2. Use the repository root as the build context. Set [`RAILWAY_DOCKERFILE_PATH`](https://docs.railway.com/builds/dockerfiles#custom-dockerfile-path) to `/release/frontend/Dockerfile` and set the health check to `/health` with a 60-second timeout. Leave custom build, start and pre-deploy commands empty.
+3. Check that the current `main` commit passed the [verification workflow](../.github/workflows/verify.yml) before connecting `YoungCodeWorks/cast-iron-and-cursive` on `main`. Connecting the repository can start a build immediately.
+4. In the frontend service’s **Settings → Source**, enable [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) and apply the pending change. Refresh the settings to confirm it stayed on. On subsequent pushes to `main`, confirm Railway waits for GitHub Actions before building the [frontend Dockerfile](../release/frontend/Dockerfile). GitHub Actions needs no Railway credentials.
+5. Attach a generated Railway hostname or `castironandcursive.com` to the frontend. Check that `/` and `/index.html` show “Internal beta by invitation only”, `/health` returns 200 and `/client-config`, `/api/me`, `/auth/google` and `/signin-google` return 404.
+
 ## Build directly on Railway
 
-Railway owns deployment. GitHub Actions verifies the repository and builds both images without Railway credentials. Keep automatic deployment disabled until the [beta security review](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34) is complete.
+For the full cookbook, keep automatic deployments disabled until MVP and security sign-off under [#34](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34). If the public notice is already live, disable its automatic deployments before connecting the API unless sign-off is complete.
 
-Use two services with the repository root as the build context. Leave custom build and start commands empty. Set [`RAILWAY_DOCKERFILE_PATH`](https://docs.railway.com/builds/dockerfiles) separately on each service.
+Use the repository root as the build context for both services. Leave custom build and start commands empty. Configure the Dockerfile path and health check on each service before connecting GitHub.
 
-| Service | Dockerfile path | Networking | Pre-deploy command |
+| Service | `RAILWAY_DOCKERFILE_PATH` | Networking | Pre-deploy command |
 | --- | --- | --- | --- |
-| `api` | `/release/api/Dockerfile` | Private | `/app/efbundle` |
 | `frontend` | `/release/frontend/Dockerfile` | Public HTTPS | None |
+| `api` | `/release/api/Dockerfile` | Private | `/app/efbundle` |
 
-Set `/health` as the readiness check on both. The images listen on Railway's `PORT`. Both use non-root [Ubuntu Chiseled runtimes](https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md) without a shell. The API includes ICU and time-zone data. Run the [migration bundle directly before each API deployment](https://docs.railway.com/deployments/pre-deploy-command). A failed migration stops that deployment.
+Both images listen on Railway’s `PORT`, use `/health` for readiness and run as non-root users on [Ubuntu Chiseled runtimes](https://github.com/dotnet/dotnet-docker/blob/main/documentation/distroless.md) without a shell. The API includes ICU and time-zone data. Its [pre-deploy command](https://docs.railway.com/deployments/pre-deploy-command) runs the migration bundle. A failed migration stops that deployment.
 
-When ready, give [Railway Agent](https://docs.railway.com/ai/railway-agent) this setup request.
+When planning the full cookbook, give [Railway Agent](https://docs.railway.com/ai/railway-agent) this setup request.
 
-> Inspect the production project and show me the proposed changes and cost before making changes. Reuse existing resources. Prepare private PostgreSQL, a private photo bucket and two services named api and frontend. Use the repository root for both. Set RAILWAY_DOCKERFILE_PATH to /release/api/Dockerfile on api and /release/frontend/Dockerfile on frontend. Configure /health for both and /app/efbundle as the API’s only pre-deploy command. Keep api private. Use variable references for the API database and bucket, and set frontend ApiOrigin to the private API origin including the port. Set frontend CookbookHost to app.castironandcursive.com and the API’s Authentication__Google__PublicOrigin to https://app.castironandcursive.com before attaching castironandcursive.com and app.castironandcursive.com to frontend only. List missing settings by name only. Leave credentials for private entry. Do not connect a deployment source, deploy or enable automatic deployment yet.
+> Inspect the production project and show me the proposed changes and cost before making changes. Reuse the public frontend with /release/frontend/Dockerfile. Plan a private API using /release/api/Dockerfile, private PostgreSQL and a private photo bucket. Use the repository root for both builds. Check /health on each service and /app/efbundle as the API’s only pre-deploy command. Plan variable references for the API database and bucket, frontend ApiOrigin with the private API port, frontend CookbookHost set to app.castironandcursive.com and API Authentication__Google__PublicOrigin set to https://app.castironandcursive.com. List missing settings by name only. Leave credentials for private entry. Do not change the live frontend, attach domains, deploy or enable automatic deployments yet.
 
-Before connecting GitHub, confirm the [two-domain frontend](https://github.com/YoungCodeWorks/cast-iron-and-cursive/pull/50) is present and configure [Google sign-in](access.md). After sign-off, connect each service to `main` and enable Railway’s [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) on both. Services can deploy in either order. Keep schema and API changes compatible with the previous release. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
+Configure [both hosts](#configure-both-hosts) and [Google sign-in](access.md) before attaching the app hostname. After sign-off, connect both services to `main` with **Wait for CI** enabled. Services can deploy in either order. Keep schema and API changes compatible with the previous release. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
 
 ## Publish outside Docker
 
@@ -52,7 +62,7 @@ Back up the bucket together with PostgreSQL. Each family, recipe and photo UUID 
 
 ## Launch the invite-only beta
 
-Use one frontend for both HTTPS names. Keep the cookbook on `app.castironandcursive.com` when the beta ends so invitation links, bookmarks, host-only sessions and the Google callback keep the same origin. Keep the API and database on private networking. Set the following **before attaching either domain**.
+Use one frontend for both HTTPS names. Keep the cookbook on `app.castironandcursive.com` when the beta ends so invitation links, bookmarks, host-only sessions and the Google callback keep the same origin. Keep the API and database on private networking. Verify the following **before attaching the app hostname**.
 
 | Where | Setting | Value |
 | --- | --- | --- |
