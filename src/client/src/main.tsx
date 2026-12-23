@@ -77,6 +77,10 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <div id="account" className="account" hidden={!accountOpen}>
             <strong>{member.name} ({member.role})</strong>
             <span>{session.familyName}</span>
+            {!member.linked && session.descopeEnabled && <>
+              <p className="guest-access">Link your email to reopen your drafts on another device. Descope will verify your address.</p>
+              <a href="/auth/descope">Link email</a>
+            </>}
             {!member.linked && session.googleEnabled && <>
               <p className="guest-access">Google is optional. If you sign out or switch devices, ask your organizer for a new link. Link Google now to sign back in on your own.</p>
               <a href="/auth/google">Link Google</a>
@@ -86,6 +90,8 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
         </div>
       </header>
       <main key={revision}>
+        {session.descopeEnabled && new URLSearchParams(location.search).get('auth') === 'email-failed' &&
+          <p role="alert">Email verification didn’t finish. Your profile hasn’t changed. Try Link email again.</p>}
         {new URLSearchParams(location.search).get('auth') === 'failed' &&
           <p role="alert">Unable to link this Google account. Try again or contact your organizer.</p>}
         {error && <p role="alert">{error}</p>}
@@ -99,6 +105,33 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
       </footer>
     </div>
   )
+}
+
+function ConfirmEmail({ name, pending }: { name: string; pending: NonNullable<Session['pendingEmail']> }) {
+  const { run, busy, error } = useRequest()
+
+  async function finish(link: boolean) {
+    if (link) await api.confirmEmail({ id: pending.id })
+    else await api.cancelEmail()
+    location.replace('/')
+  }
+
+  return <div className="book-shell workspace">
+    <header className="masthead"><h1 className="brand"><Wordmark /></h1></header>
+    <main>
+      <section className="email-confirmation stitched">
+        <p className="section">Local preview</p>
+        <h2>Link email to {name}?</h2>
+        <p>Signing in with <strong>{pending.email}</strong> will open this profile and its saved drafts on any device.</p>
+        <p>Only continue if this is your email and your cookbook profile.</p>
+        {error && <p role="alert">We couldn’t link this email. The request may have expired or the address may already be linked. Cancel to return to your profile.</p>}
+        <div className="actions">
+          <button disabled={busy} onClick={() => run(() => finish(false))}>Cancel</button>
+          <button className="primary" disabled={busy} onClick={() => run(() => finish(true))}>Confirm email</button>
+        </div>
+      </section>
+    </main>
+  </div>
 }
 
 function App() {
@@ -118,13 +151,14 @@ function App() {
 
   useEffect(() => {
     if (!session?.member) return
-    const member = session.member
-    const clear = () => setSession({ ...session, member: null, familyName: null })
+    const { member, pendingEmail } = session
+    const clear = () => setSession({ ...session, member: null, familyName: null, pendingEmail: null })
     let active = true
     async function check() {
       if (document.hidden) return
       const current = await api.session().catch(() => undefined)
-      if (active && current && (current.member?.id !== member.id || current.member.role !== member.role))
+      if (active && current && (current.member?.id !== member.id || current.member.role !== member.role ||
+        current.member.linked !== member.linked || current.pendingEmail?.id !== pendingEmail?.id))
         setSession(current)
     }
     function imageFailed(event: Event) {
@@ -144,6 +178,8 @@ function App() {
     }
   }, [session])
 
+  if (session?.member && session.pendingEmail && invite === null)
+    return <ConfirmEmail name={session.member.name} pending={session.pendingEmail} />
   if (session?.member && invite === null)
     return <Workspace key={session.member.id + session.member.role} member={session.member} session={session} />
   return <CookbookCover session={session} invite={invite} loadError={error} />

@@ -7,7 +7,7 @@ namespace CastIronAndCursive.Family;
 
 internal sealed record Session(Member Member, string FamilyName, Guid Version);
 
-internal sealed class CurrentMember(DbContext db) : ICurrentMember
+internal sealed class CurrentMember(DbContext db, DescopeSettings descope) : ICurrentMember
 {
     private const string Cookies = CookieAuthenticationDefaults.AuthenticationScheme;
 
@@ -23,16 +23,22 @@ internal sealed class CurrentMember(DbContext db) : ICurrentMember
             return null;
 
         var subject = user.FindFirstValue("google");
+        var descopeId = user.FindFirstValue("descope");
+        if (descopeId is not null && !descope.Enabled)
+            return null;
+        var issuer = descopeId is null ? null : descope.Issuer;
         return await (from m in db.Set<MemberRow>()
                       join f in db.Set<FamilyRow>() on m.FamilyId equals f.Id
                       where m.Id == id && m.FamilyId == familyId && m.SessionVersion == version && m.RemovalId == null
                           && m.GoogleSubject == subject && (m.GoogleSubject != null || m.Role == "contributor")
-                      select new Session(new Member(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null),
+                          && m.DescopeSubject == descopeId && m.DescopeIssuer == issuer
+                      select new Session(new Member(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null || m.DescopeSubject != null),
                           f.Name, m.SessionVersion))
             .SingleOrDefaultAsync(token);
     }
 
-    public static Task SignInAsync(HttpContext context, Guid id, Guid familyId, Guid version, string? subject)
+    public static Task SignInAsync(HttpContext context, Guid id, Guid familyId, Guid version, string? subject,
+        string? descopeSubject = null)
     {
         var identity = new ClaimsIdentity(Cookies);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
@@ -40,6 +46,8 @@ internal sealed class CurrentMember(DbContext db) : ICurrentMember
         identity.AddClaim(new Claim("version", version.ToString()));
         if (subject is not null)
             identity.AddClaim(new Claim("google", subject));
+        if (descopeSubject is not null)
+            identity.AddClaim(new Claim("descope", descopeSubject));
 
         return context.SignInAsync(Cookies, new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = true });

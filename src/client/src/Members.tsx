@@ -105,9 +105,11 @@ export function Members({ preview }: { preview: boolean }) {
           <li key={member.id}>
             <div>
               <strong>{member.name}</strong>
-              <small>{member.role}{member.access && ' · ' + member.access}{member.linked && (preview ? ' · sample profile' : ' · Google linked')}</small>
+              <small>{member.role}{member.access && ' · ' + member.access}
+                {member.emailLinked ? ' · email linked' : member.linked && (preview ? ' · sample profile' : ' · Google linked')}
+              </small>
             </div>
-            {member.role === 'contributor' && !(preview && member.linked) &&
+            {member.role === 'contributor' && !(preview && member.linked && !member.emailLinked) &&
               <div className="actions">
                 {!member.linked && member.access !== 'removed' &&
                   <button disabled={busy} onClick={() => run(() => issue(member))}>Replace link</button>}
@@ -124,13 +126,13 @@ export function Members({ preview }: { preview: boolean }) {
         {selected && <>
           <h3 id="access-title">{selected.removalId ? 'Invite ' + selected.name + ' back?' : 'Remove access for ' + selected.name + '?'}</h3>
           {selected.removalId ? <>
-            <p>The new link gives access to the same profile and drafts. Old links and Google sign-in stay disconnected.</p>
+            <p>The new link gives access to the same profile and drafts. Previous links and sign-in methods stay disconnected.</p>
             <label>
               <input type="checkbox" checked={verified} onChange={event => setVerified(event.target.checked)} />
               I confirmed their identity through a trusted private channel.
             </label>
           </> : <>
-            <p>This signs them out on every device and cancels any invitation. They can’t sign back in with Google.</p>
+            <p>This signs them out on every device and cancels any invitation. They can’t sign back in with {selected.emailLinked ? 'email' : 'Google'}.</p>
             <p>Their recipes, photos, drafts and credits stay in the cookbook. To undo this, verify their identity and invite them back.</p>
           </>}
           <div className="actions">

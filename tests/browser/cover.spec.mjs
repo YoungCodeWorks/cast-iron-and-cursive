@@ -50,7 +50,7 @@ test('only the cookbook host serves the app and forwards requests', async ({ req
     for (const path of ['/', '/index.html']) {
       expect(await (await get(host, path)).text()).toBe(await readFile(resolve(frontend, 'wwwroot/beta.html'), 'utf8'))
     }
-    for (const path of ['/client-config', '/api/me', '/auth/google', '/signin-google']) {
+    for (const path of ['/client-config', '/api/me', '/auth/google', '/signin-google', '/auth/descope', '/auth/descope/callback']) {
       expect((await get(host, path)).status()).toBe(404)
     }
     expect(await (await get(host, '/health')).text()).toBe('Healthy')
@@ -71,7 +71,9 @@ test('the frontend proxies session requests to an independently published API', 
   const { origin } = await start(frontend, 'CastIronAndCursive.Frontend.dll', backend.origin)
   const session = page.waitForResponse(`${origin}/api/me`)
   await page.goto(origin)
-  expect(await (await session).json()).toEqual({ member: null, familyName: null, googleEnabled: false, preview: false })
+  expect(await (await session).json()).toEqual({
+    member: null, familyName: null, googleEnabled: false, preview: false, descopeEnabled: false, pendingEmail: null,
+  })
   expect((await request.post(`${origin}/api/preview/organizer`, { headers: { 'X-Cast-Iron-Cursive': '1' } })).status()).toBe(404)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

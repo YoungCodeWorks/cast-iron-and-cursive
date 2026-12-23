@@ -6,6 +6,8 @@
 
 The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback, uses a separate preview cookie and enables only the two sample profiles for quick entry. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
 
+To try email codes on a new preview invitation, follow the [Descope walkthrough](descope.md). This experiment is disabled outside local preview.
+
 ## Test Google sign-in locally
 
 For an automated check, follow the [development setup](development.md#verify-a-change) and run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1`. The test provider runs on loopback and needs no Google account or secrets. **Enter as organizer** on the local sample skips Google entirely.

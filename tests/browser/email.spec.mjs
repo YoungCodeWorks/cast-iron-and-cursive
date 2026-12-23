@@ -1,0 +1,70 @@
+import { devices, expect, test, webkit } from '@playwright/test'
+import { launch } from './launch.mjs'
+
+const origin = process.env.CAST_IRON_AND_CURSIVE_ORIGIN
+const provider = process.env.CAST_IRON_AND_CURSIVE_PROVIDER
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const link = (page, name) => page.getByRole('link', { name, exact: true })
+
+test('verify an email on a phone and return to a private draft on desktop', async ({ browser, connectOptions }, info) => {
+  const mobile = await launch(webkit, connectOptions)
+  const organizer = await browser.newPage()
+  const phone = await mobile.newPage(devices['iPhone 13'])
+  const desktop = await browser.newPage()
+  try {
+    for (const page of [organizer, phone, desktop]) {
+      await page.route('**/*', route =>
+        [new URL(origin).origin, provider].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort())
+    }
+    await organizer.goto(origin)
+    await button(organizer, 'Enter as organizer').click()
+    await button(organizer, 'Members').click()
+    await organizer.getByLabel('Name', { exact: true }).fill('June')
+    await button(organizer, 'Create invitation').click()
+    await phone.goto(await organizer.getByLabel('Invitation link').inputValue())
+    await button(phone, 'Accept invitation').click()
+    await button(phone, 'Add recipe').click()
+    await phone.getByLabel('Title', { exact: true }).fill('June’s biscuits')
+    await button(phone, 'Save draft').click()
+    await expect(button(phone, 'June’s biscuits')).toBeVisible()
+    await button(phone, 'Account for June').click()
+    await link(phone, 'Link email').click()
+    await expect(phone.getByRole('heading', { name: 'Link email to June?' })).toBeVisible()
+    await expect(phone.getByText('june@example.test', { exact: true })).toBeVisible()
+    await phone.setViewportSize({ width: 320, height: 640 })
+    await phone.evaluate(() => document.fonts.ready)
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await phone.screenshot({ path: info.outputPath('confirm.png'), scale: 'css' })
+    await button(phone, 'Cancel').tap()
+    await button(phone, 'Account for June').tap()
+    await link(phone, 'Link email').tap()
+    await button(phone, 'Confirm email').tap()
+    await expect(button(phone, 'Account for June')).toBeVisible()
+    await desktop.goto(origin)
+    await expect(link(desktop, 'Sign in with email')).toBeVisible()
+    await desktop.getByText('Descope setup').click()
+    await expect(desktop.getByLabel('Approved redirect URL')).toHaveValue(new URL('/auth/descope/callback', origin).href)
+    await desktop.getByText('Descope setup').click()
+    await desktop.screenshot({ path: info.outputPath('sign-in.png'), scale: 'css' })
+    await link(desktop, 'Sign in with email').click()
+    await button(desktop, 'My recipes').click()
+    await expect(button(desktop, 'June’s biscuits')).toBeVisible()
+    await expect(button(desktop, 'Members')).toHaveCount(0)
+    await button(organizer, 'Members').click()
+    const entry = organizer.getByRole('listitem').filter({ has: organizer.getByText('June', { exact: true }) })
+    await expect(entry).toContainText('email linked')
+    await button(entry, 'Remove access').click()
+    await button(organizer.getByRole('dialog'), 'Remove access').click()
+    await expect(entry).toContainText('removed')
+    await desktop.reload()
+    await link(desktop, 'Sign in with email').click()
+    await expect(desktop.getByRole('alert')).toContainText('couldn’t sign you in')
+    await phone.reload()
+    await expect(link(phone, 'Sign in with email')).toBeVisible()
+  } finally {
+    await phone.close()
+    await mobile.close()
+    await desktop.close()
+    await organizer.close()
+  }
+})

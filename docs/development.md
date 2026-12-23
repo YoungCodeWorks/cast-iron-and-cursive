@@ -20,6 +20,9 @@ Open **web** in the Aspire dashboard after **migrations** exits successfully and
 With no Google or owner settings, open **web** on localhost and select **Enter as organizer**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Sign out**, then **Enter as contributor** to try submitting a recipe. Both profiles share a separate, disposable preview database. Use synthetic recipes only. See [Adding recipe photos](photos.md) for card uploads and file limits. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
 For a real family session, [configure the owner and Google sign-in](access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves the landing page and its fictional sample recipe.
+
+To try returning as an invited guest with an email code, follow the [local Descope walkthrough](descope.md). It uses the disposable preview database.
+
 ## Work on the API
 
 The [OpenAPI contract](openapi.json) describes the family and recipe operations. Open `/openapi/v1.json` on **api** for the current deployment. The sample profile adds a local sign-in route. Authenticate with a session cookie and send `X-Cast-Iron-Cursive: 1` on writes. A recipe change uses the last observed version, starting at zero. A 409 response means the caller needs to reload before trying again.

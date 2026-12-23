@@ -19,6 +19,23 @@
         }
       }
     },
+    "/auth/descope": {
+      "get": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "Start hosted sign-in or email verification for a local preview guest.",
+        "operationId": "BeginDescopeSignIn",
+        "responses": {
+          "302": {
+            "description": "Found"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/me": {
       "get": {
         "tags": [
@@ -64,6 +81,97 @@
           },
           "403": {
             "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/api/me/email": {
+      "post": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "Connect the verified identity to the current preview guest.",
+        "operationId": "ConfirmPreviewEmail",
+        "parameters": [
+          {
+            "name": "X-Cast-Iron-Cursive",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
+          }
+        },
+        "security": [
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "Discard pending email verification in the local preview.",
+        "operationId": "CancelPreviewEmail",
+        "parameters": [
+          {
+            "name": "X-Cast-Iron-Cursive",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -1080,6 +1188,18 @@
           }
         }
       },
+      "ConfirmRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "DirectoryMember": {
         "required": [
           "id",
@@ -1089,7 +1209,8 @@
           "linked",
           "canReview",
           "access",
-          "removalId"
+          "removalId",
+          "emailLinked"
         ],
         "type": "object",
         "properties": {
@@ -1134,6 +1255,25 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "emailLinked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmailConfirmation": {
+        "required": [
+          "id",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
           }
         }
       },
@@ -1511,6 +1651,20 @@
           },
           "preview": {
             "type": "boolean"
+          },
+          "descopeEnabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "pendingEmail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmailConfirmation"
+              }
+            ]
           }
         }
       },

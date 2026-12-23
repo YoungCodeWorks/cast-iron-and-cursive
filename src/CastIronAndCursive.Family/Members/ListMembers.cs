@@ -7,7 +7,8 @@ internal static class ListMembers
 {
     private sealed record DirectoryMember(Guid Id, Guid FamilyId, string Name,
         [property: AllowedValues("owner", "organizer", "contributor")] string Role, bool Linked, bool CanReview,
-        [property: AllowedValues("active", "pending", "expired", "cancelled", "removed")] string Access, Guid? RemovalId);
+        [property: AllowedValues("active", "pending", "expired", "cancelled", "removed")] string Access, Guid? RemovalId,
+        bool EmailLinked);
 
     public static void Map(RouteGroupBuilder organizers) =>
         organizers.MapGet("/members", MembersAsync)
@@ -21,11 +22,11 @@ internal static class ListMembers
         var members = await db.Set<MemberRow>()
             .Where(m => m.FamilyId == familyId)
             .OrderBy(m => m.Name).ThenBy(m => m.Id)
-            .Select(m => new DirectoryMember(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null,
+            .Select(m => new DirectoryMember(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null || m.DescopeSubject != null,
                 m.Role == "owner" || m.Role == "organizer",
                 m.RemovalId != null ? "removed" : m.InvitationCancelled ? "cancelled" :
                 m.InviteExpiresAt == null ? "active" : m.InviteExpiresAt > DateTimeOffset.UtcNow ? "pending" : "expired",
-                m.RemovalId))
+                m.RemovalId, m.DescopeSubject != null))
             .ToArrayAsync(token);
         return Results.Ok(members);
     }

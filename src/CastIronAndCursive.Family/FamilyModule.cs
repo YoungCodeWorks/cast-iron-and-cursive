@@ -27,6 +27,7 @@ public static class FamilyModule
         });
 
         GoogleSignIn.Configure(auth, builder);
+        DescopeSignIn.Configure(auth, builder, preview);
     }
 
     public static void UseFamilyAccess(this WebApplication app)
@@ -40,6 +41,7 @@ public static class FamilyModule
         var api = app.MapGroup("/api").WithTags("Family");
         SessionEndpoints.Map(api, GoogleSignIn.Enabled(app.Configuration), preview);
         GoogleSignIn.Map(app);
+        DescopeSignIn.Map(app, api);
         if (preview)
             EnterPreview.Map(api);
 

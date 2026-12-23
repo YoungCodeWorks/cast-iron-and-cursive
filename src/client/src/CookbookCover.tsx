@@ -69,6 +69,15 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
             {!signedIn && session?.preview && invite === null && <>
               <button className="primary" disabled={busy} onClick={() => run(() => preview('organizer'))}>Enter as organizer</button>
               <button disabled={busy} onClick={() => run(() => preview('contributor'))}>Enter as contributor</button>
+              {session.descopeEnabled && <>
+                <a className="primary" href="/auth/descope">Sign in with email</a>
+                <p>First time? Enter as organizer and invite yourself. After accepting, choose Link email in your account.</p>
+                <details className="preview-callback">
+                  <summary>Descope setup</summary>
+                  <label>Approved redirect URL<input readOnly value={location.origin + '/auth/descope/callback'}
+                    onFocus={event => event.target.select()} /></label>
+                </details>
+              </>}
               <p>Local preview. Changes reset with the sample database.</p>
             </>}
             {session && invite !== null && (signedIn ? <>
@@ -85,6 +94,8 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
             </>}
           </div>
           {failed && <p role="alert">Google sign-in failed. Check your account or ask for a new invitation.</p>}
+          {session?.descopeEnabled && new URLSearchParams(location.search).get('auth') === 'email-failed' &&
+            <p role="alert">We couldn’t sign you in. Use the email you linked or open your invitation first.</p>}
           {error && <p role="alert">{error}</p>}
           {loadError && <p role="alert">{loadError} <button onClick={() => location.reload()}>Retry</button></p>}
         </div>

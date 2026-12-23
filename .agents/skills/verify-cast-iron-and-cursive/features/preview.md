@@ -13,6 +13,12 @@ With no Google or owner credentials, launch Aspire and open **web** on localhost
 
 Run the browser-enabled .NET suite. It launches `tests/browser/preview.spec.mjs` against the development fixture. Inspect `artifacts/preview/` on all three layouts. Check that reload retains the selected profile and sign-out restores both choices. Verify the landing page and navigation fit a phone viewport. Compare cookbook.png, cobbler.png and my-recipes.png across layouts. Check the header at 320 CSS pixels and 200% zoom. The final browser step substitutes an empty recipe list to verify the empty state without modifying the preview database. The standard .NET suite tests both roles, isolation, logout, production and Google configuration through HTTP. The standalone Playwright checks reject preview login.
 
+## Preview email sign-in
+
+Use the [Descope walkthrough](../../../../docs/descope.md) for a real inbox. From **web**, copy the callback under **Descope setup**. Enter as organizer, invite a new guest and accept in another browser profile. Save a draft. Open the guest's account, choose **Link email**, verify the address and try cancelling. Repeat and confirm. Use **Sign in with email** in a fresh browser, open **My recipes** and check the draft. Remove access from **Members** and check both devices after reload.
+
+The browser-enabled suite runs `tests/browser/email.spec.mjs` with a local OIDC provider. Inspect `artifacts/email/` for the narrow WebKit confirmation and desktop cover. The HTTP test also checks unlinked identities, duplicate links, unverified addresses, wrong audience and stale callbacks. Real inbox delivery needs a configured development project.
+
 ## Gotchas
 
 Start with a fresh, disposable preview database for the initial queue. A decision changes the queue for everyone using this preview. Sign out when done. Removing the Aspire PostgreSQL container resets both databases, so only do that on a disposable test stack. Keep invitation links out of screenshots.
