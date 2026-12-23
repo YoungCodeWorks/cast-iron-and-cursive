@@ -19,6 +19,8 @@ Use the [Descope walkthrough](../../../../docs/descope.md) for a real inbox. Fro
 
 The browser-enabled suite runs `tests/browser/email.spec.mjs` with a local OIDC provider. Inspect `artifacts/email/` for the narrow WebKit confirmation and desktop cover. The HTTP test also checks unlinked identities, duplicate links, unverified addresses, wrong audience and stale callbacks. Real inbox delivery needs a configured development project.
 
+For a live provider check, use the [no-inbox walkthrough](../../../../docs/descope.md#test-without-an-inbox). Verify a linked identity can return in another browser and an unlinked identity is denied. Keep test codes out of screenshots and logs.
+
 ## Gotchas
 
 Start with a fresh, disposable preview database for the initial queue. A decision changes the queue for everyone using this preview. Sign out when done. Removing the Aspire PostgreSQL container resets both databases, so only do that on a disposable test stack. Keep invitation links out of screenshots.
