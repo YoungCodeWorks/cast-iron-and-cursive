@@ -151,7 +151,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Member"
+                    "$ref": "#/components/schemas/DirectoryMember"
                   }
                 }
               }
@@ -332,6 +332,136 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/members/{id}/access": {
+      "delete": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "Owners and organizers can end a contributor's access on all devices without deleting their work.",
+        "operationId": "RemoveContributorAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Cast-Iron-Cursive",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/members/{id}/restore": {
+      "post": {
+        "tags": [
+          "Family"
+        ],
+        "summary": "After private verification an owner or organizer can issue a new invitation for this removal.",
+        "operationId": "RestoreContributorAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Cast-Iron-Cursive",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
           }
         },
         "security": [
@@ -950,6 +1080,63 @@
           }
         }
       },
+      "DirectoryMember": {
+        "required": [
+          "id",
+          "familyId",
+          "name",
+          "role",
+          "linked",
+          "canReview",
+          "access",
+          "removalId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "organizer",
+              "contributor"
+            ],
+            "type": "string"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "canReview": {
+            "type": "boolean"
+          },
+          "access": {
+            "enum": [
+              "active",
+              "pending",
+              "expired",
+              "cancelled",
+              "removed"
+            ],
+            "type": "string"
+          },
+          "removalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "Invitation": {
         "required": [
           "token",
@@ -1275,6 +1462,22 @@
           "caption": {
             "maxLength": 300,
             "type": "string"
+          }
+        }
+      },
+      "RestoreRequest": {
+        "required": [
+          "removalId",
+          "identityVerified"
+        ],
+        "type": "object",
+        "properties": {
+          "removalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "identityVerified": {
+            "type": "boolean"
           }
         }
       },

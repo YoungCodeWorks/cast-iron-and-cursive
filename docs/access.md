@@ -6,9 +6,26 @@
 
 The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback, uses a separate preview cookie and enables only the two sample profiles for quick entry. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
 
+## Test Google sign-in locally
+
+For an automated check, follow the [development setup](development.md#verify-a-change) and run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1`. The test provider runs on loopback and needs no Google account or secrets. **Enter as organizer** on the local sample skips Google entirely.
+
+For an actual Google consent screen, use a separate development project in [Google Auth Platform](https://console.cloud.google.com/auth/overview).
+
+1. Configure Branding with an app name, support email and developer contact. Choose **External** for personal Google accounts and keep the development project in **Testing**. Limit data access to basic identity, email and profile. [Google exempts these scopes from the test user list requirement](https://support.google.com/cloud/answer/15549945?hl=en). The cookbook still checks membership.
+2. Under **Clients**, create a **Web application** OAuth client. Save its client ID and secret privately. In the API project's .NET user secrets set `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` and `Family:OwnerEmail` to your development credentials and the exact owner email. Leave `Authentication:Google:TestOrigin`, `Authentication:Google:PublicOrigin` and the frontend's `CookbookHost` unset locally.
+3. Start or restart Aspire from the repo root. Copy **web**'s localhost origin including its port. In the development client, add that origin followed by `/signin-google` to **Authorized redirect URIs** and save. Keep Aspire running. Update the registration whenever the port changes. A [server-side OAuth client](https://developers.google.com/identity/protocols/oauth2/web-server) uses the redirect URI, so leave JavaScript origins empty.
+4. Open **web**, select **Sign in with Google** and sign in as the owner. Check that **Members** opens. Sign out and return with the same account. In another browser profile check that an uninvited account receives no family access. If Google reports `redirect_uri_mismatch`, compare scheme, host, port, path and trailing slash. Never share the callback query or dashboard login URL.
+
+## Configure Google for the hosted beta
+
+Use a [separate production project](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) with an External audience and a web client. Register only `https://app.castironandcursive.com/signin-google`. Keep localhost out of this client. Set `CookbookHost` and `Authentication__Google__PublicOrigin` as shown in the [deployment guide](deployment.md#launch-the-invite-only-beta). Put the production client credentials and owner settings below on the private API. Never put the secret in Vite, the frontend or source control.
+
+Add `castironandcursive.com` under authorized domains, verify ownership in Search Console and provide a public homepage, support address, privacy policy and applicable terms. Review [Google's branding requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) and Verification Center. Publish the production OAuth app under **Audience** when ready and complete any required verification. Check that the consent screen requests only basic identity details. Test the owner, a linked invitee and an uninvited account from the app hostname before sending real invitations.
+
 ## Start the first family
 
-Use an empty PostgreSQL database and configure the **api** and **migrations** resources before starting it. For a local Aspire launch, open the web address in the dashboard and copy its origin, including the port. In Google's web OAuth client settings register that exact origin followed by `/signin-google` as a redirect URI. If the Aspire port changes, update the registration. Local development can use HTTP on localhost. In production, terminate HTTPS at a trusted boundary. Set `Authentication__Google__PublicOrigin` on the API to the public HTTPS frontend origin. Register that origin plus `/signin-google` with Google. This keeps the callback on the browser origin even when the frontend forwards to the API over private HTTP.
+Use an empty PostgreSQL database and run migrations before starting the API. In production, terminate HTTPS at a trusted boundary. The public origin keeps the Google callback on the browser origin even when the frontend forwards to the API over private HTTP.
 
 Set these values privately on the API. The frontend uses `ApiOrigin` and, for the [two-domain beta](deployment.md#launch-the-invite-only-beta), `CookbookHost`. Keep credentials out of source control and screenshots.
 
@@ -29,10 +46,22 @@ Without Google credentials the application disables Google access. The standalon
 
 1. An owner or organizer enters the relative's display name. Share the resulting link directly with that person. Anyone holding it before redemption can join as that contributor.
 2. The recipient opens the link while signed out and accepts it. Opening a preview alone does not redeem the link. The invitation secret belongs in the URL fragment and the acceptance request body. Exclude both, along with cookies and OAuth callback parameters, from logs.
-3. The recipient can contribute immediately. The device cookie has a sliding 30-day lifetime. Connect Google during this session before signing out to enable future sign-ins.
+3. The recipient can contribute immediately without Google. The device cookie has a sliding 30-day lifetime. They can optionally link Google before signing out to return on their own.
 4. If an unlinked contributor loses access, issue a replacement link for the same profile. Replacement invalidates earlier links and sessions for that profile. Revoking a pending link only cancels that link. Linked profiles return through Google.
 
 Links expire after seven days and are single-use. The database stores a digest of each pending invitation. Invitations always create contributors. Owners and organizers must have a linked Google identity. A Google account can be linked to one profile in this release. No public registration or self-service role changes are available.
+
+## Remove or restore a contributor
+
+Open **Members** as the owner or an organizer. Check the name and status carefully, especially if two relatives share a name. **Revoke link** only cancels a pending invitation. If someone may have used a forwarded link, choose **Remove access** and confirm. This cancels outstanding invitations, disconnects Google and ends access on the next request from every device. It cannot erase material already viewed or copied. Drafts, credits, approved recipes and photos stay in the family. Handle takedown and erasure requests separately.
+
+For a mistake, contact the intended contributor through a known private channel. Confirm who they are and that the profile and existing drafts really belong to them. If unsure, leave access removed. Otherwise select **Invite back**, confirm the verification and share the new single-use link directly. Only acceptance starts a new session. The contributor can then link Google again. For a guest who simply changed phones, **Replace link** gives them another way in without Google.
+
+### Before reopening a restored database
+
+A backup from before removal contains old permissions. Keep traffic blocked and the restored API isolated. Apply migrations and verify the owner and organizer accounts against current private records before allowing any sign-in. Discard compromised session keys. Key rotation alone cannot block old Google associations or invitations.
+
+Use the verified owner's session to replay removals against the restored directory, using member IDs from a private record kept separately from the backup. If records are incomplete, remove access for every contributor and re-invite only after verification. Check every affected profile is removed, confirm stale links, sessions and Google sign-ins fail with synthetic accounts and verify unrelated work is intact. Keep the site closed if you cannot reconcile privileged accounts. Never roll back to an API or schema that ignores removals.
 
 ## Exercise access locally
 

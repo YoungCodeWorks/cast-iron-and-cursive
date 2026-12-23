@@ -3,6 +3,7 @@ import type { components } from './contract'
 
 type Schemas = components['schemas']
 export type Member = Schemas['Member']
+export type DirectoryMember = Schemas['DirectoryMember']
 export type Session = Schemas['SessionResponse']
 export type Invitation = Schemas['Invitation']
 export type Recipe = Schemas['Recipe']
@@ -16,7 +17,10 @@ export const api = {
   preview: (role: 'organizer' | 'contributor') => request('/api/preview/' + role, 'POST'),
   logout: () => request('/api/logout', 'POST'),
   accept: (body: Schemas['AcceptRequest']) => request<Member>('/api/accept', 'POST', body),
-  members: () => request<Member[]>('/api/members'),
+  members: () => request<DirectoryMember[]>('/api/members'),
+  removeAccess: (id: string) => request('/api/members/' + id + '/access', 'DELETE'),
+  restore: (id: string, body: Schemas['RestoreRequest']) =>
+    request<Invitation>('/api/members/' + id + '/restore', 'POST', body),
   invite: (body: Schemas['InviteRequest']) => request<Invitation>('/api/invites', 'POST', body),
   replace: (id: string) => request<Invitation>('/api/members/' + id + '/invite', 'POST'),
   revoke: (id: string) => request('/api/members/' + id + '/invite', 'DELETE'),
@@ -41,7 +45,7 @@ async function request(url: string, method = 'GET', body?: object, signal?: Abor
     body: body instanceof File ? body : JSON.stringify(body),
   })
   if (!response.ok) {
-    if (response.status === 401 && url !== '/api/me') location.reload()
+    if (response.status === 401) window.dispatchEvent(new Event('session-ended'))
     const message = (await response.json().catch(() => null))?.error
     throw new Error(message || 'Unable to complete this request. Please try again.')
   }

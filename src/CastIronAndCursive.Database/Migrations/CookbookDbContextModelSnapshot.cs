@@ -16,7 +16,7 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222153551_RecipePhotos";
+    public override string LastMigrationId => "20261223184036_ContributorAccess";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,12 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("google_subject");
 
+                b.Property<bool>("InvitationCancelled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("invitation_cancelled");
+
                 b.Property<DateTimeOffset?>("InviteExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("invite_expires_at");
@@ -76,6 +82,10 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("name");
+
+                b.Property<Guid?>("RemovalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("removal_id");
 
                 b.Property<string>("Role")
                     .IsRequired()
@@ -107,6 +117,8 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("members_name_check", "btrim(name) <> ''");
 
                         t.HasCheckConstraint("members_organizer_identity_check", "role = 'contributor' OR google_subject IS NOT NULL");
+
+                        t.HasCheckConstraint("members_removed_check", "removal_id IS NULL OR (role = 'contributor' AND invite_hash IS NULL)");
 
                         t.HasCheckConstraint("members_role_check", "role IN ('owner', 'organizer', 'contributor')");
                     });

@@ -146,7 +146,7 @@ internal static class GoogleSignIn
         }
 
         var member = await db.Set<MemberRow>()
-            .Where(m => m.GoogleSubject == subject)
+            .Where(m => m.GoogleSubject == subject && m.RemovalId == null)
             .Select(m => new { m.Id, m.FamilyId, m.SessionVersion })
             .SingleOrDefaultAsync(token);
         if (member is null || (session is not null && member.Id != session.Member.Id))
@@ -165,7 +165,7 @@ internal static class GoogleSignIn
         {
             var linked = await db.Set<MemberRow>()
                 .Where(m => m.Id == member.Id && m.FamilyId == member.FamilyId && m.SessionVersion == session.Version
-                    && m.GoogleSubject == null && m.Role == "contributor")
+                    && m.GoogleSubject == null && m.Role == "contributor" && m.RemovalId == null)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(m => m.GoogleSubject, subject)
                     .SetProperty(m => m.SessionVersion, version), token);

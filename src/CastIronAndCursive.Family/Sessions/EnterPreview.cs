@@ -16,7 +16,7 @@ internal static class EnterPreview
             return Results.NotFound();
 
         var member = await db.Set<MemberRow>()
-            .Where(m => m.Role == role && m.GoogleSubject == "preview:" + role)
+            .Where(m => m.Role == role && m.GoogleSubject == "preview:" + role && m.RemovalId == null)
             .Select(m => new { m.Id, m.FamilyId, m.SessionVersion, m.GoogleSubject })
             .SingleOrDefaultAsync(token);
         if (member is null)

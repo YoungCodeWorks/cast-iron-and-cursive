@@ -14,8 +14,10 @@ internal static class RevokeInvitation
     {
         var familyId = Organizer.FamilyId(context);
         var revoked = await db.Set<MemberRow>()
-            .Where(m => m.FamilyId == familyId && m.Id == id && m.Role == "contributor" && m.GoogleSubject == null)
+            .Where(m => m.FamilyId == familyId && m.Id == id && m.Role == "contributor"
+                && m.RemovalId == null && m.GoogleSubject == null)
             .ExecuteUpdateAsync(setters => setters
+                .SetProperty(m => m.InvitationCancelled, m => m.InvitationCancelled || m.InviteHash != null)
                 .SetProperty(m => m.InviteHash, (byte[]?)null)
                 .SetProperty(m => m.InviteExpiresAt, (DateTimeOffset?)null), token);
         return revoked == 1 ? Results.NoContent() : Results.NotFound();
