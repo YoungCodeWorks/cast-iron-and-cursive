@@ -158,12 +158,22 @@ jobs:
           docker build -t cookbook-frontend -f release/frontend/Dockerfile .
           for image in cookbook-api cookbook-frontend; do
             port=$((10000 + RANDOM))
-            id=$(docker run -d -e PORT="$port" -p "127.0.0.1::$port" "$image")
+            args=()
+            if [[ "$image" == cookbook-frontend ]]; then
+              args+=(-e CookbookHost=app.example.com)
+            fi
+            id=$(docker run -d -e PORT="$port" -p "127.0.0.1::$port" "${args[@]}" "$image")
             trap 'docker rm -f "$id"' EXIT
             origin="http://$(docker port "$id" "$port/tcp")"
             curl -fsS --retry 10 --retry-delay 1 --retry-all-errors --max-time 5 "$origin/health" | grep -qx Healthy
             if [[ "$image" == cookbook-frontend ]]; then
-              curl -fsS "$origin/" | grep -q 'Cast Iron'
+              for path in / /index.html; do
+                curl -fsS "$origin$path" | grep -q 'Internal beta by invitation only'
+              done
+              for path in /client-config /api/me /auth/google /signin-google; do
+                status=$(curl -sS -o /dev/null -w '%{http_code}' "$origin$path")
+                [[ "$status" == 404 ]] || { echo "$path returned $status, expected 404"; exit 1; }
+              done
             fi
             docker rm -f "$id"
             trap - EXIT
