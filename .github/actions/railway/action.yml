@@ -15,3 +15,4 @@ runs:
         echo 'eac856867cad046f08f02bf6e5ae009cd483fd0fd36a68033d0ec05de97403d9  railway.tar.gz' | sha256sum --check
         tar -xzf railway.tar.gz railway
         ./railway --version
+        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"

@@ -67,19 +67,52 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/railway
+      - &verified
+        name: Require successful Verify on current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh run list --workflow verify.yml --branch main --event push --commit "$GITHUB_SHA" \
+            --limit 1 --json conclusion --jq '.[0].conclusion')
+          test "$result" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - name: Preview production
         id: preview
         env:
-          GH_TOKEN: ${{ github.token }}
-          RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
-          PLAN_PUBLIC_KEY: ${{ vars.RAILWAY_PLAN_PUBLIC_KEY }}
-        run: node .railway/deploy.mjs plan
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
+          PLAN_CERT: ${{ vars.RAILWAY_PLAN_CERT }}
+        run: |
+          plan="$RUNNER_TEMP/plan.json"
+          trap 'rm -f "$plan"' EXIT
+          status=0
+          railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --out "$plan" --detailed-exit-code >/dev/null 2>&1 || status=$?
+          # Usage errors can also exit 2. Require a usable saved plan before asking for approval.
+          [[ "$status" == 0 || "$status" == 2 ]] && test -s "$plan" || exit 1
+          jq -e --arg env "$RAILWAY_ENVIRONMENT_ID" --argjson status "$status" '
+            .environmentId == $env and .kind == "railway.config.plan" and
+            (.changeSet.changes | type == "array" and ((length > 0) == ($status == 2)))' "$plan" >/dev/null
+          {
+            echo "### Railway production · $GITHUB_SHA"
+            echo "[View current production settings in Railway](https://railway.com/project/$RAILWAY_PROJECT_ID?environmentId=$RAILWAY_ENVIRONMENT_ID)"
+            echo
+            jq -r 'if .destructive or any(.changeSet.changes[]; .kind | endswith(".delete"))
+              then "**Destructive changes blocked**" else empty end,
+              if (.changeSet.changes | length) == 0 then "No changes." else
+                .changeSet.changes[] | "- `\(.kind)` \(.address) \(.variable // "")",
+                (.details[]? | select(test("^[a-zA-Z0-9_.]+ [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) | "  - " + .)
+              end' "$plan"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$status" == 0 ]]; then exit 0; fi
+          jq -e '(.destructive == false) and all(.changeSet.changes[]; .kind | endswith(".delete") | not)' "$plan" >/dev/null
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$plan" -out "$RUNNER_TEMP/plan.cms" <(echo "$PLAN_CERT")
+          echo "digest=$(sha256sum "$plan" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - id: save
         if: steps.preview.outputs.digest != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reviewed-plan-${{ github.run_id }}
-          path: ${{ runner.temp }}/reviewed.jwe
+          path: ${{ runner.temp }}/plan.cms
           if-no-files-found: error
           retention-days: 1
 
@@ -103,13 +136,25 @@ jobs:
           artifact-ids: ${{ needs.plan.outputs.artifact }}
           path: ${{ runner.temp }}
           merge-multiple: true
+      - name: Open the saved plan
+        env:
+          PLAN_PRIVATE_KEY: ${{ secrets.RAILWAY_PLAN_PRIVATE_KEY }}
+          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          openssl cms -decrypt -binary -inform DER -in plan.cms -inkey <(echo "$PLAN_PRIVATE_KEY") -out plan.json
+          echo "$PLAN_DIGEST  plan.json" | sha256sum --check
+      - *verified
       - name: Apply the approved plan
         env:
-          GH_TOKEN: ${{ github.token }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
-          PLAN_PRIVATE_KEY: ${{ secrets.RAILWAY_PLAN_PRIVATE_KEY }}
-        run: node .railway/deploy.mjs apply
+        run: |
+          # A saved plan checks the source tree and live version. Also exclude uncommitted dashboard edits.
+          curl -fsS https://backboard.railway.com/graphql/v2 -H "Project-Access-Token: $RAILWAY_TOKEN" \
+            --json "$(jq -n --arg id "$RAILWAY_ENVIRONMENT_ID" '{query:"query($id: String!) { environmentStagedChanges(environmentId: $id) { patch } }", variables:{id:$id}}')" |
+            jq -e '(.errors == null) and (.data.environmentStagedChanges.patch == {})' >/dev/null
+          railway config apply --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --plan "$RUNNER_TEMP/plan.json" --yes >/dev/null 2>&1
 
   verify:
     needs: apply
@@ -123,5 +168,7 @@ jobs:
       - uses: ./.github/actions/railway
       - name: Require a clean follow-up plan
         env:
-          RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
-        run: node .railway/deploy.mjs verify
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
+        run: |
+          railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --detailed-exit-code >/dev/null 2>&1
