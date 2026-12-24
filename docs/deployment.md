@@ -6,7 +6,7 @@ These instructions are for authorized deployments of Cast Iron & Cursive. See th
 
 [`.railway/railway.ts`](../.railway/railway.ts) describes the existing `frontend` in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
 
-For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). It stays disabled until a read-only account can produce accurate previews and the production approval environment is protected.
+For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). One Railway project token powers preview, apply and verification. Keep the workflow disabled until GitHub approval and rejection have been tested.
 
 Run these checks from the repository root with Node.js 24 or 26. CI type-checks the declaration and checks the public notice configuration without Railway credentials.
 
