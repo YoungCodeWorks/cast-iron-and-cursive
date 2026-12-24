@@ -111,14 +111,12 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
             <span>{session.familyName}</span>
             {cookbooks.length > 1 &&
               <button className="plain" disabled={busy} onClick={() => navigate('choose')}>Switch cookbook</button>}
-            {!member.linked && session.descopeEnabled && <>
-              <p className="guest-access">Link your email to reopen your drafts on another device. Descope will verify your address.</p>
-              <a href="/auth/descope">Link email</a>
-            </>}
-            {!member.linked && session.googleEnabled && <>
-              <p className="guest-access">Google is optional. If you sign out or switch devices, ask your organizer for a new link. Link Google now to sign back in on your own.</p>
-              <a href="/auth/google">Link Google</a>
-            </>}
+            {!member.linked && session.descopeEnabled && (dirty
+              ? <p className="guest-access">Save your draft before linking your email.</p>
+              : <>
+                <p className="guest-access">Link your email to sign in on another device. Otherwise, ask your organizer for a new invitation if you sign out.</p>
+                <a href="/auth/descope">Link email</a>
+              </>)}
             <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
           </div>
         </div>
@@ -126,8 +124,6 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
       <main key={revision}>
         {session.descopeEnabled && new URLSearchParams(location.search).get('auth') === 'email-failed' &&
           <p role="alert">Email verification didn’t finish. Your profile hasn’t changed. Try Link email again.</p>}
-        {new URLSearchParams(location.search).get('auth') === 'failed' &&
-          <p role="alert">Unable to link this Google account. Try again or contact your organizer.</p>}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {page === 'members' ? <section className="sheet"><Members preview={session.preview} /></section> :
@@ -154,7 +150,7 @@ function ConfirmEmail({ name, pending }: { name: string; pending: NonNullable<Se
     <header className="masthead"><h1 className="brand"><Wordmark /></h1></header>
     <main>
       <section className="email-confirmation stitched">
-        <p className="section">Local preview</p>
+        <p className="section">Verify your email</p>
         <h2>Link email to {name}?</h2>
         <p>Signing in with <strong>{pending.email}</strong> will open this profile and its saved drafts on any device.</p>
         <p>Only continue if this is your email and your cookbook profile.</p>

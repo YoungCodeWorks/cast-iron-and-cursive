@@ -48,7 +48,7 @@ app.UseFileServer();
 app.MapGet("/client-config", () => new { hasApi });
 if (hasApi)
 {
-    foreach (var path in new[] { "/api/{**path}", "/auth/{**path}", "/signin-google" })
+    foreach (var path in new[] { "/api/{**path}", "/auth/{**path}" })
         app.MapForwarder(path, apiOrigin!, transforms =>
         {
             transforms.AddOriginalHost();

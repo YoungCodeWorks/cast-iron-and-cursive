@@ -30,7 +30,7 @@ Help families collect recipes, review them against the originals, and publish a 
 ## Protect family content
 
 - This repository is public. Use synthetic examples in fixtures, screenshots, issues and logs. Keep real submissions, invitation URLs, connection strings and provider keys private.
-- Check family membership and permissions on the server for each resource, including photos and exports. Google sign-in alone grants no family access.
+- Check family membership and permissions on the server for each resource, including photos and exports. Descope sign-in alone grants no family access.
 - Keep original sources, raw transcriptions and edited recipes distinct. Preserve author credit separately from the submitter. An organizer approves publication. Keep the last approved version visible while edits await review.
 - Keep paid extraction off read, edit and print paths. Use a provider fake in tests. Preserve uploads and manual entry when extraction is unavailable or over budget.
 

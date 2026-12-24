@@ -23,7 +23,7 @@ else if (hasDatabase)
         options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));
 }
 if (hasDatabase || export)
-    builder.AddFamilyAccess(preview);
+    builder.AddFamilyAccess(preview, export);
 
 await using var app = builder.Build();
 
@@ -38,7 +38,7 @@ if (hasDatabase || export)
 }
 else
 {
-    app.MapGet("/api/me", () => new SessionResponse(null, null, false, false)).WithName("GetSession");
+    app.MapGet("/api/me", () => new SessionResponse(null, null, false)).WithName("GetSession");
 }
 
 if (export)

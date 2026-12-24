@@ -7,27 +7,6 @@ using Npgsql;
 
 namespace CastIronAndCursive.Family;
 
-internal sealed record DescopeSettings(string? Issuer)
-{
-    public bool Enabled => Issuer is not null;
-
-    public static DescopeSettings Read(IConfiguration config, bool preview)
-    {
-        var section = config.GetSection("Authentication:Descope");
-        if (!preview || !section.GetValue<bool>("Enabled"))
-            return new(Issuer: null);
-
-        var issuer = section["Issuer"]?.TrimEnd('/');
-        if (!Uri.TryCreate(issuer, UriKind.Absolute, out var uri) ||
-            uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0 ||
-            !(uri.Scheme == "https" && uri.Host.EndsWith(".descope.com", StringComparison.OrdinalIgnoreCase)
-                || uri.Scheme == "http" && uri.IsLoopback) ||
-            string.IsNullOrWhiteSpace(section["ClientId"]) || string.IsNullOrWhiteSpace(section["ClientSecret"]))
-            throw new InvalidOperationException("Descope preview requires Authentication:Descope:Issuer, ClientId and ClientSecret.");
-        return new(issuer);
-    }
-}
-
 internal static class DescopeSignIn
 {
     private const string Scheme = "Descope";
@@ -41,27 +20,31 @@ internal static class DescopeSignIn
     {
         app.MapGet("/auth/descope", BeginAsync).WithTags("Family")
             .WithName("BeginDescopeSignIn")
-            .WithSummary("Start hosted sign-in or email verification for a local preview guest.")
+            .WithSummary("Start hosted sign-in or email verification for an invited contributor.")
             .Produces(302).Produces(404);
         api.MapPost("/me/email", ConfirmAsync).WithName("ConfirmPreviewEmail")
-            .WithSummary("Connect the verified identity to the current preview guest.")
+            .WithSummary("Connect the verified identity to the current invited contributor.")
             .Produces(204).Produces(400).Produces(401).Produces(403).Produces(404).Produces(409).Produces(415);
         api.MapDelete("/me/email", CancelAsync).WithName("CancelPreviewEmail")
-            .WithSummary("Discard pending email verification in the local preview.")
+            .WithSummary("Discard pending email verification for this browser.")
             .Produces(204).Produces(403).Produces(404);
     }
 
-    public static void Configure(AuthenticationBuilder auth, WebApplicationBuilder builder, bool preview)
+    public static void Configure(AuthenticationBuilder auth, WebApplicationBuilder builder, bool preview, bool export)
     {
-        var settings = DescopeSettings.Read(builder.Configuration, preview);
+        var development = builder.Environment.IsDevelopment();
+        var settings = export ? new DescopeSettings(false) : DescopeSettings.Read(builder.Configuration, preview, development);
         builder.Services.AddSingleton(settings);
         if (settings.Issuer is not { } issuer)
             return;
 
         var section = builder.Configuration.GetSection("Authentication:Descope");
+        var secure = development && settings.PublicOrigin is null
+            ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         auth.AddCookie(Pending, options =>
         {
-            options.Cookie.Name = "CastIronAndCursive.Preview.Link";
+            options.Cookie.Name = FamilyModule.SessionCookie(preview) + ".Link";
+            options.Cookie.SecurePolicy = secure;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
             options.SlidingExpiration = false;
@@ -82,19 +65,19 @@ internal static class DescopeSignIn
             options.Scope.Add("email");
             options.Prompt = "login";
             options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-            options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.CorrelationCookie.SecurePolicy = secure;
             options.NonceCookie.SameSite = SameSiteMode.Lax;
-            options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.NonceCookie.SecurePolicy = secure;
             options.Events.OnTokenValidated = ticket =>
             {
                 if (ticket.SecurityToken.Issuer != issuer)
-                    ticket.Fail("Unexpected preview issuer.");
+                    ticket.Fail("Unexpected Descope issuer.");
                 return Task.CompletedTask;
             };
             options.Events.OnTicketReceived = async ticket =>
             {
                 ticket.HandleResponse();
-                ticket.Response.Redirect(await CompleteAsync(ticket, issuer));
+                ticket.Response.Redirect(await CompleteAsync(ticket, issuer, preview));
             };
             options.Events.OnRemoteFailure = failure =>
             {
@@ -102,6 +85,23 @@ internal static class DescopeSignIn
                 failure.Response.Redirect(Failed);
                 return Task.CompletedTask;
             };
+        });
+    }
+
+    public static void UsePublicOrigin(WebApplication app)
+    {
+        if (app.Services.GetRequiredService<DescopeSettings>().PublicOrigin is not { } origin)
+            return;
+
+        var host = new HostString(origin.Authority);
+        app.Use((context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/auth/descope"))
+            {
+                context.Request.Scheme = origin.Scheme;
+                context.Request.Host = host;
+            }
+            return next();
         });
     }
 
@@ -121,7 +121,7 @@ internal static class DescopeSignIn
         return Results.Challenge(properties, [Scheme]);
     }
 
-    private static async Task<string> CompleteAsync(TicketReceivedContext ticket, string issuer)
+    private static async Task<string> CompleteAsync(TicketReceivedContext ticket, string issuer, bool preview)
     {
         var user = ticket.Principal;
         if (user?.FindFirstValue("sub") is not { Length: > 0 and <= 255 } subject ||
@@ -138,10 +138,18 @@ internal static class DescopeSignIn
             return Failed;
 
         var db = context.RequestServices.GetRequiredService<DbContext>();
-        if (email.Equals("sam@example.test", StringComparison.OrdinalIgnoreCase))
+        if (preview && email.Equals("sam@example.test", StringComparison.OrdinalIgnoreCase))
         {
             if (session is not null || !await DescopeMemberships.BindSampleOrganizerAsync(db, issuer, subject, token))
                 return Failed;
+        }
+
+        if (!preview && session is null)
+        {
+            var config = context.RequestServices.GetRequiredService<IConfiguration>();
+            if (email.Equals(config["Family:OwnerEmail"]?.Trim(), StringComparison.OrdinalIgnoreCase))
+                await DescopeMemberships.BootstrapOwnerAsync(db, config["Family:Name"], config["Family:OwnerName"],
+                    issuer, subject, token);
         }
 
         if (session is not null)
@@ -164,7 +172,7 @@ internal static class DescopeSignIn
         if (memberships.Length == 0)
             return Failed;
         var member = memberships[0];
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, null, subject, issuer);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, subject, issuer);
         return memberships.Length > 1 ? "/?choose=cookbook" : "/";
     }
 
@@ -209,7 +217,7 @@ internal static class DescopeSignIn
         {
             var linked = await db.Set<MemberRow>()
                 .Where(m => m.Id == member.Id && m.FamilyId == member.FamilyId && m.SessionVersion == session.Version
-                    && m.Role == "contributor" && m.RemovalId == null && m.GoogleSubject == null && m.DescopeSubject == null)
+                    && m.Role == "contributor" && m.RemovalId == null && m.DescopeSubject == null)
                 .ExecuteUpdateAsync(update => update
                     .SetProperty(m => m.DescopeIssuer, settings.Issuer)
                     .SetProperty(m => m.DescopeSubject, link.Subject)
@@ -222,7 +230,7 @@ internal static class DescopeSignIn
             return Results.Conflict();
         }
 
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, null, link.Subject, settings.Issuer);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, link.Subject, settings.Issuer);
         return Results.NoContent();
     }
 }

@@ -170,7 +170,7 @@ jobs:
               for path in / /index.html; do
                 curl -fsS "$origin$path" | grep -q 'Internal beta by invitation only'
               done
-              for path in /client-config /api/me /auth/google /signin-google; do
+              for path in /client-config /api/me /auth/descope /auth/descope/callback; do
                 status=$(curl -sS -o /dev/null -w '%{http_code}' "$origin$path")
                 [[ "$status" == 404 ]] || { echo "$path returned $status, expected 404"; exit 1; }
               done

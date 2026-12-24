@@ -22,10 +22,10 @@ public static class Extensions
                 .AddHttpClientInstrumentation().AddRuntimeInstrumentation())
             .WithTracing(traces => traces.AddHttpClientInstrumentation(options =>
                 options.FilterHttpRequestMessage = request =>
-                    !string.Equals(request.RequestUri?.AbsolutePath.TrimEnd('/'), "/signin-google", StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(request.RequestUri?.AbsolutePath.TrimEnd('/'), "/auth/descope/callback", StringComparison.OrdinalIgnoreCase))
                 .AddAspNetCoreInstrumentation(options => options.Filter = context =>
                     context.Request.Path != "/health" && context.Request.Path != "/alive"
-                    && !context.Request.Path.StartsWithSegments("/signin-google")));
+                    && !context.Request.Path.StartsWithSegments("/auth/descope/callback")));
 
         if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {

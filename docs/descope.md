@@ -1,18 +1,18 @@
 # Try Descope email sign-in locally
 
-In the local Aspire preview, sign in once to choose among your cookbooks. Each membership has its own role. Invited contributors can link an email and return to their drafts on another device. Hosted Google sign-in is unchanged.
+In the local Aspire preview, sign in once to choose among your cookbooks. Each membership has its own role. Invited contributors can link an email and return to their drafts on another device. The [hosted cookbook](access.md) uses a separate Descope project.
 
 ## Set up a test project
 
 Use one Descope project for local and non-production sign-in. Identify it by its project ID in the issuer URL, even if the company and project share a display name. Reserve a separate project for production with its own users, issuer, credentials and approved callbacks. Keep localhost callbacks in the non-production project only.
 
 1. In the [Descope console](https://app.descope.com/), use a separate development project. Open **Applications** and select the default [OIDC application](https://docs.descope.com/identity-federation/applications/oidc-apps). Set **Client Authentication** to **Confidential**. Use Descope's standard issuer domain.
-2. Check the **Flow Hosting URL**. In **Flows**, edit the flow it names (usually `sign-up-or-in`). Choose [Sign Up or In / OTP](https://docs.descope.com/auth-methods/otp) with email delivery and a code verification step. Save and test the flow with a test inbox. For an email-only test, remove other sign-in choices from that flow. You don't need Google credentials.
+2. Check the **Flow Hosting URL**. In **Flows**, edit the flow it names (usually `sign-up-or-in`). Choose [Sign Up or In / OTP](https://docs.descope.com/auth-methods/otp) with email delivery and a code verification step. Save and test the flow with a test inbox. For an email-only test, remove other sign-in choices from that flow.
 3. Allow `openid` and `email`. Check the [attribute scopes](https://docs.descope.com/resources/attribute-scopes) if you customized them. The app needs a signed ID token for this client containing `sub`, `email` and `email_verified=true`. Copy the **Issuer URL** (usually `https://api.descope.com/<project-id>`), **Client ID** and **Client Secret** from the OIDC application. Use the issuer without the discovery suffix. Keep keys, codes, callback queries and invitations private.
 
 ## Start the cookbook
 
-Follow the [development prerequisites](development.md#start-with-aspire). Run Docker with Linux containers. Leave `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` and `Family:OwnerEmail` unset for this preview. Any one of them switches off sample mode. If you have saved Google settings, keep a secure copy before changing them.
+Follow the [development prerequisites](development.md#start-with-aspire). Run Docker with Linux containers. Leave `Authentication:Descope:PublicOrigin` and `Family:OwnerEmail` unset. Either switches off sample mode.
 
 From the repo root in PowerShell, run the following. You only need the first two commands on a fresh checkout.
 
@@ -71,11 +71,12 @@ The Node helper calls the [Generate OTP API](https://docs.descope.com/api/manage
 
 ## Limits and troubleshooting
 
-- Missing **Sign in with email** usually means the API needs a restart, a Google or owner setting is present, or you opened a different Aspire stack.
+- If **Sign in with email** is missing, open the **web** root in a signed-out browser without an invitation. Check that `Authentication:Descope:Enabled` is true, restart Aspire after configuration changes and confirm you opened the current stack.
+- If sign-in works but the sample cookbooks are missing, check `Authentication:Descope:PublicOrigin` and `Family:OwnerEmail`. Either setting switches Aspire to [family mode](access.md#start-the-first-family). Leave both unset and restart Aspire to return to preview.
 - A redirect error usually means the registered URL differs from the current **web** URL. For a sign-in failure, check the flow first, then the `email` scope and verified email claim, then whether this identity has actually been linked. Avoid sharing tokens or full callback URLs.
-- The app stores the issuer and subject on each membership. Apart from the one-time Sam setup, an email match never grants access. The email is temporarily held in a protected confirmation cookie. App sign-out ends the local session. It does not delete the Descope account. Resetting the disposable database loses links and drafts, even if the Descope user still exists.
+- The app stores the issuer and subject on each membership. In preview, only the one-time Sam setup grants access by verified email. The email is temporarily held in a protected confirmation cookie. App sign-out ends the local session. It does not delete the Descope account. Resetting the disposable database loses links and drafts, even if the Descope user still exists.
 - Email verification proves inbox control. Someone who redeems a forwarded invitation could link their own address. Before using real family data, decide how the organizer verifies recipients, how recovery works and how to protect privileged accounts.
 - To remove the four local settings, run `./scripts/Set-DescopePreview.ps1 -Disable` and restart Aspire. Remove unused callback URLs and test users from Descope when finished.
-- Before rolling back the CookbookMemberships migration, use a fresh disposable test database. The earlier schema cannot represent a Descope organizer or two memberships for one identity.
+- Use a fresh disposable test database when upgrading an old preview or rolling back the CookbookMemberships migration. The earlier schema cannot represent a Descope organizer or two memberships for one identity.
 
 For an offline provider check after [browser test setup](development.md#verify-a-change), run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1 --filter FullyQualifiedName~PreviewEmail`. These tests use a local OIDC provider and never send email.

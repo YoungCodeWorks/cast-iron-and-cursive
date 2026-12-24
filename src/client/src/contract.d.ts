@@ -4,22 +4,6 @@
  */
 
 export interface paths {
-    "/auth/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["BeginGoogleSignIn"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/descope": {
         parameters: {
             query?: never;
@@ -27,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Start hosted sign-in or email verification for a local preview guest. */
+        /** Start hosted sign-in or email verification for an invited contributor. */
         get: operations["BeginDescopeSignIn"];
         put?: never;
         post?: never;
@@ -78,9 +62,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Connect the verified identity to the current preview guest. */
+        /** Connect the verified identity to the current invited contributor. */
         post: operations["ConfirmPreviewEmail"];
-        /** Discard pending email verification in the local preview. */
+        /** Discard pending email verification for this browser. */
         delete: operations["CancelPreviewEmail"];
         options?: never;
         head?: never;
@@ -411,12 +395,12 @@ export interface components {
         SessionResponse: {
             member: null | components["schemas"]["Member"];
             familyName: null | string;
-            googleEnabled: boolean;
             preview: boolean;
             /** @default false */
             descopeEnabled: boolean;
             pendingEmail?: null | components["schemas"]["EmailConfirmation"];
             cookbooks?: null | components["schemas"]["CookbookMembership"][];
+            googleEnabled: boolean;
         };
         /** Format: binary */
         Stream: string;
@@ -429,24 +413,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    BeginGoogleSignIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Found */
-            302: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     BeginDescopeSignIn: {
         parameters: {
             query?: never;

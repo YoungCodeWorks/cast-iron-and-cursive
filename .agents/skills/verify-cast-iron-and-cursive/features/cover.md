@@ -20,7 +20,7 @@ Run `npm --prefix tests/browser test` at the root. In each device profile check 
 
 In each `artifacts/browser/cover-*/` folder, read `navigation.json`, compare `navigate.aria.yml` with `reload.aria.yml` and examine both PNGs. Check the skillet C, gingham trim and illustrated cobbler. In `sample.png` check Aunt June and Sam have separate credits, and ½ tsp salt and ¼ cup melted butter remain legible. Escape should return focus to the sample button. Expand the privacy answer after navigating to FAQ.
 
-Run the browser-enabled Aspire suite for invitation navigation, Google sign-in, keyboard access to the local profiles and the signed-in return. See [family](family.md) and [preview](preview.md).
+Run the browser-enabled Aspire suite for invitation navigation, Descope email sign-in, keyboard access to the local profiles and the signed-in return. See [family](family.md) and [preview](preview.md).
 
 ## Gotchas
 

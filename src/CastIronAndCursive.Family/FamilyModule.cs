@@ -8,10 +8,12 @@ namespace CastIronAndCursive.Family;
 
 public static class FamilyModule
 {
+    internal const string SampleIssuer = "urn:cookbook:preview";
+
     public static string SessionCookie(bool preview) =>
         preview ? "CastIronAndCursive.Preview" : "CastIronAndCursive.Session";
 
-    public static void AddFamilyAccess(this WebApplicationBuilder builder, bool preview)
+    public static void AddFamilyAccess(this WebApplicationBuilder builder, bool preview, bool export)
     {
         builder.Services.AddScoped<CurrentMember>();
         builder.Services.AddScoped<ICurrentMember>(services => services.GetRequiredService<CurrentMember>());
@@ -27,13 +29,12 @@ public static class FamilyModule
             options.SlidingExpiration = true;
         });
 
-        GoogleSignIn.Configure(auth, builder);
-        DescopeSignIn.Configure(auth, builder, preview);
+        DescopeSignIn.Configure(auth, builder, preview, export);
     }
 
     public static void UseFamilyAccess(this WebApplication app)
     {
-        GoogleSignIn.UsePublicOrigin(app);
+        DescopeSignIn.UsePublicOrigin(app);
         app.UseAuthentication();
         app.Use(async (context, next) =>
         {
@@ -52,8 +53,7 @@ public static class FamilyModule
     public static void MapFamilyAccess(this WebApplication app, bool preview)
     {
         var api = app.MapGroup("/api").WithTags("Family");
-        SessionEndpoints.Map(api, GoogleSignIn.Enabled(app.Configuration), preview);
-        GoogleSignIn.Map(app);
+        SessionEndpoints.Map(api, preview);
         DescopeSignIn.Map(app, api);
         if (preview && !app.Services.GetRequiredService<DescopeSettings>().Enabled)
             EnterPreview.Map(api);
@@ -76,15 +76,22 @@ public static class FamilyModule
     {
         db.Add(new FamilyRow { Id = book, Name = "The Orchard Table" });
         db.AddRange(
-            new MemberRow { Id = sam, FamilyId = book, Name = "Sam", Role = "organizer", GoogleSubject = "preview:organizer" },
-            new MemberRow { Id = lou, FamilyId = book, Name = "Lou", Role = "contributor", GoogleSubject = "preview:contributor" });
+            new MemberRow
+            {
+                Id = sam, FamilyId = book, Name = "Sam", Role = "organizer",
+                DescopeIssuer = SampleIssuer, DescopeSubject = "organizer"
+            },
+            new MemberRow
+            {
+                Id = lou, FamilyId = book, Name = "Lou", Role = "contributor",
+                DescopeIssuer = SampleIssuer, DescopeSubject = "contributor"
+            });
     }
 
     public static bool UsePreview(IConfiguration config, IHostEnvironment environment)
     {
         if (!environment.IsDevelopment() ||
-            !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientId"]) ||
-            !string.IsNullOrWhiteSpace(config["Authentication:Google:ClientSecret"]) ||
+            !string.IsNullOrWhiteSpace(config["Authentication:Descope:PublicOrigin"]) ||
             !string.IsNullOrWhiteSpace(config["Family:OwnerEmail"]) ||
             string.IsNullOrWhiteSpace(config.GetConnectionString("preview")))
             return false;

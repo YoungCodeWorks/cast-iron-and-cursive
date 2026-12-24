@@ -39,7 +39,7 @@ internal static class SelectCookbook
         if (membership is null)
             return Results.NotFound();
         await CurrentMember.SignInAsync(context, membership.Id, membership.FamilyId, membership.SessionVersion,
-            null, subject, issuer);
+            subject, issuer);
         return Results.NoContent();
     }
 }

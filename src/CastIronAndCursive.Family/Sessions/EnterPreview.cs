@@ -16,13 +16,13 @@ internal static class EnterPreview
             return Results.NotFound();
 
         var member = await db.Set<MemberRow>()
-            .Where(m => m.Role == role && m.GoogleSubject == "preview:" + role && m.RemovalId == null)
-            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion, m.GoogleSubject })
+            .Where(m => m.Role == role && m.DescopeIssuer == FamilyModule.SampleIssuer && m.DescopeSubject == role && m.RemovalId == null)
+            .Select(m => new { m.Id, m.FamilyId, m.SessionVersion })
             .SingleOrDefaultAsync(token);
         if (member is null)
             return Results.NotFound();
 
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, member.GoogleSubject);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, member.SessionVersion, role, FamilyModule.SampleIssuer);
         return Results.NoContent();
     }
 }

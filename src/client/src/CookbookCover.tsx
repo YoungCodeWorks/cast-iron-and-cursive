@@ -11,7 +11,6 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
   openBook?: () => void
 }) {
   const { run, busy, error } = useRequest()
-  const failed = new URLSearchParams(location.search).get('auth') === 'failed'
   const signedIn = session?.member
   const sample = useRef<HTMLDialogElement>(null)
   const steps = useRef<HTMLElement>(null)
@@ -28,7 +27,7 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
     location.reload()
   }
 
-  const sampleOnly = !openBook && invite === null && !session?.descopeEnabled && !session?.googleEnabled
+  const sampleOnly = !openBook && invite === null && !session?.descopeEnabled
   const sampleButton = (
     <button className={sampleOnly ? 'primary' : 'sample'} onClick={() => sample.current?.showModal()}>
       <Book /> View sample recipe
@@ -61,9 +60,8 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
               <button className="primary" onClick={openBook}><Book /> Open cookbook</button>
               <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
             </>}
-            {!signedIn && invite === null && (session?.descopeEnabled || session?.googleEnabled) && <>
-              {session.descopeEnabled && <a className="primary" href="/auth/descope"><Book /> Sign in with email</a>}
-              {session.googleEnabled && <a className="primary" href="/auth/google"><Book /> Sign in with Google</a>}
+            {!signedIn && invite === null && session?.descopeEnabled && <>
+              <a className="primary" href="/auth/descope"><Book /> Sign in with email</a>
               <p>First visit? Open the invitation from your organizer.</p>
             </>}
             {session && invite !== null && (signedIn ? <>
@@ -72,10 +70,9 @@ export function CookbookCover({ session, invite, openBook, loadError }: {
               <a href="/">Back to cookbook</a>
             </> : <>
               <button className="primary" disabled={busy} onClick={() => run(accept)}>Accept invitation</button>
-              <p>Join on this device. You don’t need a Google account.</p>
+              <p>Join as a guest on this device. You can link your email later.</p>
             </>)}
           </div>
-          {failed && <p role="alert">Google sign-in failed. Check your account or ask for a new invitation.</p>}
           {session?.descopeEnabled && new URLSearchParams(location.search).get('auth') === 'email-failed' &&
             <p role="alert">We couldn’t sign you in. Use the email you linked or open your invitation first.</p>}
           {error && <p role="alert">{error}</p>}

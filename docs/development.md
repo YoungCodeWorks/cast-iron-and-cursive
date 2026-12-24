@@ -17,9 +17,9 @@ Alternatively, run `dotnet run --project src/CastIronAndCursive.AppHost` without
 
 Open **web** in the Aspire dashboard after **migrations** exits successfully and **photos**, **api** and **web** are healthy. Aspire binds both app processes to localhost on dynamic ports. Neither needs a Windows Firewall exception. The first run downloads PostgreSQL and SeaweedFS. The AppHost build generates an EF Core migration bundle. Aspire supplies database connections, runs the bundle once and waits for success before starting the API. It also generates private S3 credentials for the API and gives the frontend the API address. Stop the foreground session with Ctrl+C.
 
-With no Google or owner settings, follow the [local Descope walkthrough](descope.md). On **web**, sign in with email as `sam@example.test` and choose **The Orchard Table**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Switch cookbook**, then **The Garden Table** to try submitting a recipe. Both cookbooks use a separate, disposable preview database. Use synthetic recipes only. See [Adding recipe photos](photos.md) for card uploads and file limits. Restarting the web process keeps your changes until the PostgreSQL container is removed.
+With no public origin or owner email, follow the [local Descope walkthrough](descope.md). On **web**, sign in with email as `sam@example.test` and choose **The Orchard Table**. Open the featured Summer Peach Cobbler, browse the three sample recipes by section, or review Honey Peach Lemonade. Search **Cookbook** or **My recipes** by title, cook, submitter or ingredient. Select your initials, choose **Switch cookbook**, then **The Garden Table** to try submitting a recipe. Both cookbooks use a separate, disposable preview database. Use synthetic recipes only. See [Adding recipe photos](photos.md) for card uploads and file limits. Restarting the web process keeps your changes until the PostgreSQL container is removed.
 
-For a real family session, [configure the owner and Google sign-in](access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves the landing page and its fictional sample recipe.
+For an isolated family test, [configure the owner and Descope sign-in](access.md) before starting Aspire. This disables the sample accounts. **Both local databases and the local bucket are disposable.** A standalone frontend without an API address serves the landing page and its fictional sample recipe.
 
 Without an identity provider, use **View sample recipe** on the cover. The automated browser tests use isolated local fixtures for both roles and need no credentials.
 
@@ -38,6 +38,8 @@ npm --prefix src/client run contract
 
 CI compares the deployed API document with the checked-in contract and checks the generated TypeScript. Review changes to all three together. Preserve compatibility for independently deployed clients.
 ## Change the schema
+
+Before upgrading a populated database, review the [Descope identity change](access.md#start-the-first-family).
 
 Edit the owning module's EF Core configuration in `FamilySchema` or `RecipeSchema`. The Database project combines these models in `CookbookDbContext`. Features query with LINQ and write through EF Core. Npgsql provides PostgreSQL connectivity. The bundle seeds sample data only when local preview is enabled.
 
@@ -65,7 +67,7 @@ npm --prefix tests/browser test
 npm --prefix src/client test
 ```
 
-The .NET suite launches Aspire with fresh PostgreSQL and a loopback substitute for Google. It checks access across families, invitation races, and publication of revisions. With `CAST_IRON_AND_CURSIVE_BROWSER=1`, it also drives local preview and family sessions with Playwright using desktop Chromium, Pixel 5 Chromium and iPhone 13 WebKit emulation. Omit that flag for the API tests alone. The npm command tests a standalone publish on desktop and mobile Chromium. Inspect the evidence in `artifacts/preview/`, `artifacts/family/` and `artifacts/browser/`. Each suite replaces its own previous results.
+The .NET suite launches Aspire with fresh PostgreSQL and a loopback OIDC provider for Descope. It checks access across families, invitation races, and publication of revisions. With `CAST_IRON_AND_CURSIVE_BROWSER=1`, it also drives local preview and family sessions with Playwright using desktop Chromium, Pixel 5 Chromium and iPhone 13 WebKit emulation. Omit that flag for the API tests alone. The npm command tests a standalone publish on desktop and mobile Chromium. Inspect the evidence in `artifacts/preview/`, `artifacts/family/` and `artifacts/browser/`. Each suite replaces its own previous results.
 
 The client tests include a standalone host check. To run them without Playwright, first run `dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend`, then `npm --prefix src/client test`.
 
@@ -85,7 +87,7 @@ Both .NET test runs in CI let xUnit run family and preview in parallel. Each sta
 | `src/CastIronAndCursive.ServiceDefaults` | Health probes and OpenTelemetry |
 | `src/CastIronAndCursive.Database` | Shared EF Core context, migrations and preview seeding for the bundle |
 | `src/CastIronAndCursive.Web` | API composition and OpenAPI |
-| `src/CastIronAndCursive.Family` | Sessions, Google sign-in, members and invitations |
+| `src/CastIronAndCursive.Family` | Sessions, Descope sign-in, members and invitations |
 | `src/CastIronAndCursive.Recipes` | Recipe lists, published reads, submissions and review |
 | `src/CastIronAndCursive.Frontend` | Static client hosting and same-origin proxy |
 | `src/client` | React, TypeScript and Vite, bundled by the frontend build |

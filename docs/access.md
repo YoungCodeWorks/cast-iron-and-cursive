@@ -2,71 +2,60 @@
 
 ## Try the local sample
 
-[Run Aspire](development.md#start-with-aspire) in Development with no Google client ID, Google client secret or owner email. Use the [Descope walkthrough](descope.md) to sign in as Sam and switch between cookbooks. Each cookbook grants its own permissions. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
+[Run Aspire](development.md#start-with-aspire) in Development with no Descope public origin or owner email. Use the [Descope walkthrough](descope.md) to sign in as Sam and switch between cookbooks. Each cookbook grants its own permissions. All activity stays in the disposable `cookbook_preview` database, including invitations and review decisions. Use sample content only.
 
-The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback. It uses a separate preview cookie. Keep development endpoints local. Configuring any of the three settings above disables preview on restart. Production never maps the preview sign-in route.
+The preview requires the separate local database connection supplied by Aspire. The server checks the request host and peer for loopback. It uses a separate preview cookie. Keep development endpoints local. Configuring either setting above disables preview on restart. Production never maps the preview sign-in route.
 
 The cover has no role shortcuts. The provider-free Development test fixture can still start sample sessions through the API. Enabling Descope disables those routes and rejects old sample sessions.
 
-## Test Google sign-in locally
+## Configure Descope for the hosted beta
 
-For an automated check, follow the [development setup](development.md#verify-a-change) and run `dotnet test CastIronAndCursive.slnx -e CAST_IRON_AND_CURSIVE_BROWSER=1`. The test provider runs on loopback and needs no Google account or secrets.
+Use a separate production project and its [confidential OIDC application](https://docs.descope.com/identity-federation/applications/oidc-apps). Configure a hosted email code flow with the `openid` and `email` scopes. The signed ID token must include the subject, email and a true `email_verified` claim. Restrict approved domains to the app and register only `https://app.castironandcursive.com/auth/descope/callback` as the redirect. Disable unused sign-in methods, test users and static codes. Keep localhost registrations, test code helpers and management credentials out of production. Check [Descope's deployment guidance](https://docs.descope.com/how-to-deploy-to-production) before release.
 
-For an actual Google consent screen, use a separate development project in [Google Auth Platform](https://console.cloud.google.com/auth/overview).
-
-1. Configure Branding with an app name, support email and developer contact. Choose **External** for personal Google accounts and keep the development project in **Testing**. Limit data access to basic identity, email and profile. [Google exempts these scopes from the test user list requirement](https://support.google.com/cloud/answer/15549945?hl=en). The cookbook still checks membership.
-2. Under **Clients**, create a **Web application** OAuth client. Save its client ID and secret privately. In the API project's .NET user secrets set `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` and `Family:OwnerEmail` to your development credentials and the exact owner email. Leave `Authentication:Google:TestOrigin`, `Authentication:Google:PublicOrigin` and the frontend's `CookbookHost` unset locally.
-3. Start or restart Aspire from the repo root. Copy **web**'s localhost origin including its port. In the development client, add that origin followed by `/signin-google` to **Authorized redirect URIs** and save. Keep Aspire running. Update the registration whenever the port changes. A [server-side OAuth client](https://developers.google.com/identity/protocols/oauth2/web-server) uses the redirect URI, so leave JavaScript origins empty.
-4. Open **web**, select **Sign in with Google** and sign in as the owner. Check that **Members** opens. Sign out and return with the same account. In another browser profile check that an uninvited account receives no family access. If Google reports `redirect_uri_mismatch`, compare scheme, host, port, path and trailing slash. Never share the callback query or dashboard login URL.
-
-## Configure Google for the hosted beta
-
-Use a [separate production project](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance) with an External audience and a web client. Register only `https://app.castironandcursive.com/signin-google`. Keep localhost out of this client. Set `CookbookHost` and `Authentication__Google__PublicOrigin` as shown in the [deployment guide](deployment.md#launch-the-invite-only-beta). Put the production client credentials and owner settings below on the private API. Never put the secret in Vite, the frontend or source control.
-
-Add `castironandcursive.com` under authorized domains, verify ownership in Search Console and provide a public homepage, support address, privacy policy and applicable terms. Review [Google's branding requirements](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) and Verification Center. Publish the production OAuth app under **Audience** when ready and complete any required verification. Check that the consent screen requests only basic identity details. Test the owner, a linked invitee and an uninvited account from the app hostname before sending real invitations.
-
-## Start the first family
-
-Use an empty PostgreSQL database and run migrations before starting the API. In production, terminate HTTPS at a trusted boundary. The public origin keeps the Google callback on the browser origin even when the frontend forwards to the API over private HTTP.
-
-Set these values privately on the API. The frontend uses `ApiOrigin` and, for the [two-domain beta](deployment.md#launch-the-invite-only-beta), `CookbookHost`. Keep credentials out of source control and screenshots.
-
-For Aspire development use the API project's .NET user secrets, shared by the migration job and API. Run `dotnet user-secrets set "Family:Name" "The Orchard Table" --project src/CastIronAndCursive.Web` from the repository root as an example. Set the other keys the same way, replacing double underscores with colons, or use a secrets editor to avoid putting credentials in shell history. Restart Aspire after changes so both resources select the same database.
+Follow the [deployment guide](deployment.md#launch-the-invite-only-beta) for the HTTPS frontend and private API. Set these values on the API only. Use the standard project issuer without the discovery suffix. The API uses the public origin for the challenge and code exchange even when the proxy connects over HTTP. A hosted, database-backed API rejects disabled or incomplete authentication configuration. The standalone cover needs no sign-in settings.
 
 | Environment variable | Value |
 | --- | --- |
-| `Authentication__Google__ClientId` | Google web client ID |
-| `Authentication__Google__ClientSecret` | Secret for that client |
-| `Family__OwnerEmail` | Exact verified Google email of the first owner |
-| `Family__Name` | Optional book collection name, defaulting to “Our Family” |
+| `Authentication__Descope__Enabled` | `true` |
+| `Authentication__Descope__Issuer` | `https://api.descope.com/<production-project-id>` |
+| `Authentication__Descope__ClientId` | Production application client ID |
+| `Authentication__Descope__ClientSecret` | Confidential client secret |
+| `Authentication__Descope__PublicOrigin` | `https://app.castironandcursive.com` |
+| `Family__OwnerEmail` | Verified address of the first owner |
+| `Family__OwnerName` | Optional display name for the first owner’s recipe credits, up to 100 characters. Defaults to “Owner”. |
+| `Family__Name` | Optional collection name, defaulting to “Our Family” |
 
-Sign in from the home page with the configured owner account. Only that verified address can create the first family, and only while the database contains no families. After setup, authentication uses the Google subject linked to the profile. Changing the configured owner address does not transfer ownership. Preserve the database and ASP.NET Core Data Protection keys across production restarts to retain family records and device sessions.
+## Start the first family
 
-Without Google credentials the application disables Google access. The standalone cover without a configured database cannot create accounts.
+Use a fresh database and apply the migration bundle first. The DescopeOnly migration drops the former Google subject column. It cannot convert prior accounts or restore those identifiers on rollback. An owner or organizer without a Descope identity prevents the migration. Start a fresh disposable preview for old sample data. Keep any existing family database with legacy identities offline and backed up until a separate migration is arranged.
+
+From the app host, choose **Sign in with email** and verify the configured owner address while signed out. Only that verified address can create the first family, and only while the database contains no families. Check **Members**, sign out, and verify the owner can return. Subsequent access requires the same Descope issuer and subject. Changing the configured address or verifying the same inbox with a different identity cannot transfer ownership.
+
+For a synthetic family in local Aspire, use the non-production settings from the [walkthrough](descope.md), leave `Authentication:Descope:PublicOrigin` unset and set `Family:OwnerEmail` privately in the shared API and migration user secrets. Restart Aspire and manually register the exact web origin plus `/auth/descope/callback` on that non-production application. Automatic callback registration is for sample mode only. Remove the local owner setting to return to sample mode.
 
 ## Invite a contributor
 
 1. An owner or organizer enters the relative's display name. Share the resulting link directly with that person. Anyone holding it before redemption can join as that contributor.
-2. The recipient opens the link while signed out and accepts it. Opening a preview alone does not redeem the link. The invitation secret belongs in the URL fragment and the acceptance request body. Exclude both, along with cookies and OAuth callback parameters, from logs.
-3. The recipient can contribute immediately without Google. The device cookie has a sliding 30-day lifetime. They can optionally link Google before signing out to return on their own.
-4. If an unlinked contributor loses access, issue a replacement link for the same profile. Replacement invalidates earlier links and sessions for that profile. Revoking a pending link only cancels that link. Linked profiles return through Google.
+2. The recipient opens the link while signed out and accepts it. Opening a preview alone does not redeem the link. The invitation secret belongs in the URL fragment and the acceptance request body. Exclude both, along with cookies and OIDC callback parameters, from logs.
+3. The recipient can contribute immediately without linking an email. The device cookie has a sliding 30-day lifetime. To return on another device, open the account menu, choose **Link email**, verify the address and select **Confirm email** within five minutes. Cancelling keeps the guest profile unchanged.
+4. If an unlinked contributor loses access, issue a replacement link for the same profile. Replacement invalidates earlier links and sessions for that profile. Revoking a pending link only cancels that link. Linked profiles return through **Sign in with email**.
 
-Links expire after seven days and are single-use. The database stores a digest of each pending invitation. Invitations always create contributors. Owners and organizers must have a linked Google identity. A Google account can be linked to one profile in this release. No public registration or self-service role changes are available.
+Links expire after seven days and are single-use. The database stores a digest of each pending invitation. Invitations always create contributors. Owners and organizers must have a linked Descope identity. Each identity can link to one profile per family. Select the intended cookbook when there are several. Signing in alone grants no family membership.
 
 ## Remove or restore a contributor
 
-Open **Members** as the owner or an organizer. Check the name and status carefully, especially if two relatives share a name. **Revoke link** only cancels a pending invitation. If someone may have used a forwarded link, choose **Remove access** and confirm. This cancels outstanding invitations, disconnects Google and ends access on the next request from every device. It cannot erase material already viewed or copied. Drafts, credits, approved recipes and photos stay in the family. Handle takedown and erasure requests separately.
+Open **Members** as the owner or an organizer. Check the name and status carefully, especially if two relatives share a name. **Revoke link** only cancels a pending invitation. If someone may have used a forwarded link, choose **Remove access** and confirm. This cancels outstanding invitations, disconnects the linked identity for this family and ends access on the next request from every device. It cannot erase material already viewed or copied. Drafts, credits, approved recipes and photos stay in the family. Handle takedown and erasure requests separately.
 
-For a mistake, contact the intended contributor through a known private channel. Confirm who they are and that the profile and existing drafts really belong to them. If unsure, leave access removed. Otherwise select **Invite back**, confirm the verification and share the new single-use link directly. Only acceptance starts a new session. The contributor can then link Google again. For a guest who simply changed phones, **Replace link** gives them another way in without Google.
+For a mistake, contact the intended contributor through a known private channel. Confirm who they are and that the profile and existing drafts really belong to them. If unsure, leave access removed. Otherwise select **Invite back**, confirm the verification and share the new single-use link directly. Only acceptance starts a new session. The contributor can then link an email again. For a guest who simply changed phones, **Replace link** gives them another way in without linking an email.
 
 ### Before reopening a restored database
 
-A backup from before removal contains old permissions. Keep traffic blocked and the restored API isolated. Apply migrations and verify the owner and organizer accounts against current private records before allowing any sign-in. Discard compromised session keys. Key rotation alone cannot block old Google associations or invitations.
+A backup from before removal contains old permissions. Keep traffic blocked and the restored API isolated. Apply migrations and verify the owner and organizer accounts against current private records before allowing any sign-in. Discard compromised session keys. Key rotation alone cannot block old identity links or invitations.
 
-Use the verified owner's session to replay removals against the restored directory, using member IDs from a private record kept separately from the backup. If records are incomplete, remove access for every contributor and re-invite only after verification. Check every affected profile is removed, confirm stale links, sessions and Google sign-ins fail with synthetic accounts and verify unrelated work is intact. Keep the site closed if you cannot reconcile privileged accounts. Never roll back to an API or schema that ignores removals.
+Use the verified owner's session to replay removals against the restored directory, using member IDs from a private record kept separately from the backup. If records are incomplete, remove access for every contributor and re-invite only after verification. Check every affected profile is removed, confirm stale links, sessions and Descope sign-ins fail with synthetic accounts and verify unrelated work is intact. Keep the site closed if you cannot reconcile privileged accounts. Never roll back to an API or schema that ignores removals.
 
-## Exercise access locally
+## Verify access
 
-Run the integration suite from the [verification instructions](development.md#verify-a-change). Tests use a synthetic owner and an isolated database. Only in Development can the test harness point `Authentication__Google__TestOrigin` at an HTTP loopback provider implementing `/authorize`, `/token` and `/userinfo`. Use synthetic OAuth credentials and an isolated database for this mode. Leave the override unset for real sign-ins.
+Run the [integration suite](development.md#verify-a-change) with its isolated database and loopback OIDC provider. Only Development accepts an HTTP loopback issuer. Use two browser profiles to check single-use redemption, explicit linking, sign-out and return. Verify another uninvited identity sees no family data. Test actual email delivery and real phones separately.
 
-To verify membership manually, use two separate browser profiles. Redeem once, confirm another attempt fails in a signed-out profile, link Google, sign out and sign back in. The same member should return. A different, uninvited Google user should see no family data.
+App sign-out clears the browser's cookbook cookies. Disabling a Descope account alone does not revoke an existing cookbook session. Use **Remove access** for a compromised contributor in each affected family. Before inviting real families, verify durable session keys, provider revocation, owner recovery and the [beta security review](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34).

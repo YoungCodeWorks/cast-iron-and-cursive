@@ -25,11 +25,10 @@ public partial class PreviewTests
             builder.CreateResourceBuilder(resource)
                 .WithEnvironment("DOTNET_ENVIRONMENT", environment)
                 .WithEnvironment("ASPNETCORE_ENVIRONMENT", environment)
-                .WithEnvironment("Authentication__Google__ClientId", "")
-                .WithEnvironment("Authentication__Google__ClientSecret", "")
+                .WithEnvironment("Authentication__Descope__PublicOrigin", environment == "Production" ? "https://cookbook.example.test" : "")
                 .WithEnvironment("Family__OwnerEmail", "")
                 .WithEnvironment("Authentication__Descope__Enabled", issuer is not null || environment == "Production" ? "true" : "false")
-                .WithEnvironment("Authentication__Descope__Issuer", issuer ?? "")
+                .WithEnvironment("Authentication__Descope__Issuer", issuer ?? "https://api.descope.com/PTest")
                 .WithEnvironment("Authentication__Descope__ClientId", "test-app")
                 .WithEnvironment("Authentication__Descope__ClientSecret", "test-secret");
         return await builder.BuildAsync(token);
@@ -60,9 +59,8 @@ public partial class PreviewTests
         using var client = new HttpClient { BaseAddress = app.GetEndpoint("api", "http") };
         const string organizer = "/api/preview/organizer";
         var session = await client.GetFromJsonAsync<JsonElement>("/api/me", token);
-        Assert.False(session.GetProperty("descopeEnabled").GetBoolean());
+        Assert.Equal(environment == "Production", session.GetProperty("descopeEnabled").GetBoolean());
         Assert.Equal(JsonValueKind.Null, session.GetProperty("cookbooks").ValueKind);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/auth/descope", token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(organizer, null, token)).StatusCode);
         client.DefaultRequestHeaders.Add("X-Cast-Iron-Cursive", "1");
         if (environment == "Production")
@@ -74,6 +72,7 @@ public partial class PreviewTests
             return;
         }
 
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/auth/descope", token)).StatusCode);
         Assert.True(session.GetProperty("preview").GetBoolean());
         using var remote = new HttpClient { BaseAddress = app.GetEndpoint("api", "http") };
         remote.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.1");

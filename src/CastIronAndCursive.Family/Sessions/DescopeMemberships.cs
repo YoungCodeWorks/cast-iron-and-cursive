@@ -20,9 +20,9 @@ internal static class DescopeMemberships
                 return await memberships.AnyAsync(m => m.Role == "organizer", token);
 
             var claimed = await db.Set<MemberRow>()
-                .Where(m => m.GoogleSubject == "preview:organizer" && m.Role == "organizer" && m.RemovalId == null)
+                .Where(m => m.DescopeIssuer == FamilyModule.SampleIssuer && m.DescopeSubject == "organizer"
+                    && m.Role == "organizer" && m.RemovalId == null)
                 .ExecuteUpdateAsync(update => update
-                    .SetProperty(m => m.GoogleSubject, (string?)null)
                     .SetProperty(m => m.DescopeIssuer, issuer)
                     .SetProperty(m => m.DescopeSubject, subject)
                     .SetProperty(m => m.SessionVersion, Guid.NewGuid()), token);
@@ -48,6 +48,41 @@ internal static class DescopeMemberships
         {
             db.ChangeTracker.Clear();
             return false;
+        }
+    }
+
+    public static async Task BootstrapOwnerAsync(
+        DbContext db, string? family, string? ownerName, string issuer, string subject, CancellationToken token)
+    {
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+            if (await FamilyModule.HasFamiliesAsync(db, token))
+                return;
+
+            var book = new FamilyRow
+            {
+                Id = Guid.NewGuid(),
+                Name = string.IsNullOrWhiteSpace(family) ? "Our Family" : family.Trim()
+            };
+            db.Add(book);
+            db.Add(new MemberRow
+            {
+                FamilyId = book.Id,
+                Name = string.IsNullOrWhiteSpace(ownerName) ? "Owner" : ownerName.Trim(),
+                Role = "owner",
+                DescopeIssuer = issuer,
+                DescopeSubject = subject
+            });
+            await db.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+        }
+        catch (Exception error) when (error.GetBaseException() is PostgresException
+            { SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            if (!await FamilyModule.HasFamiliesAsync(db, token))
+                throw;
         }
     }
 }

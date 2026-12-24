@@ -23,7 +23,7 @@ dotnet build CastIronAndCursive.slnx
 dotnet ef migrations has-pending-model-changes --no-build --project src/CastIronAndCursive.Database
 ```
 
-On a clean Linux CI runner, add `--with-deps` to the browser install. The integration suite creates a temporary database and synthetic Google provider. No production credentials are required. Keep real accounts and databases out of this checkout.
+On a clean Linux CI runner, add `--with-deps` to the browser install. The integration suite creates a temporary database and synthetic OIDC provider. No production credentials are required. Keep real accounts and databases out of this checkout.
 
 For automated checks the commands in Drive own launch and teardown. To inspect the stack manually, first check for an existing AppHost from this checkout. Use `aspire run --isolated --detach --format Json --non-interactive` with Aspire CLI 17. Record only the returned `appHostPid`. Keep the dashboard URL and login token private. Wait for the database and web resource, then run Doctor. Use Cleanup on failure too.
 

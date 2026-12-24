@@ -22,7 +22,7 @@ internal static class AcceptInvitation
         var hash = Invitation.Hash(secret);
         var invitation = db.Set<MemberRow>()
             .Where(m => m.InviteHash == hash && m.InviteExpiresAt > DateTimeOffset.UtcNow
-                && m.Role == "contributor" && m.GoogleSubject == null && m.RemovalId == null);
+                && m.Role == "contributor" && m.DescopeSubject == null && m.RemovalId == null);
         var member = await invitation
             .Select(m => new Member(m.Id, m.FamilyId, m.Name, m.Role, false))
             .SingleOrDefaultAsync(token);
@@ -37,7 +37,7 @@ internal static class AcceptInvitation
         if (claimed != 1)
             return Invalid();
 
-        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version, null);
+        await CurrentMember.SignInAsync(context, member.Id, member.FamilyId, version);
         return Results.Ok(member);
     }
 

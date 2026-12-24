@@ -195,7 +195,7 @@ public partial class AppHostTests
         await using var db = fixture.OpenCookbook();
         var other = new FamilyRow { Id = Guid.NewGuid(), Name = "Second kitchen" };
         db.Add(other);
-        db.Add(new MemberRow { FamilyId = other.Id, Name = "Neighbor", Role = "organizer", GoogleSubject = "neighbor" });
+        db.Add(new MemberRow { FamilyId = other.Id, Name = "Neighbor", Role = "organizer", DescopeIssuer = fixture.Provider, DescopeSubject = "neighbor" });
         await db.SaveChangesAsync();
 
         var recipeId = Guid.NewGuid();
