@@ -7,8 +7,8 @@
 .masthead { gap: .5rem clamp(.75rem, 1.5cqw, 1.25rem) }
 .masthead nav { margin-inline: auto; gap: clamp(.8rem, 1.6cqw, 1.75rem) }
 .masthead nav button { position: relative; font-size: .975rem }
-.masthead [aria-current] { color: var(--brick) }
-.masthead [aria-current]::after {
+.masthead nav [aria-current] { color: var(--brick) }
+.masthead nav [aria-current]::after {
   content: '';
   position: absolute;
   inset: auto 0 -1.35rem;
@@ -26,25 +26,58 @@
 }
 .add span:first-child { font-size: 1.2rem; line-height: 1; vertical-align: -.05em }
 .avatar {
-  background: var(--wash);
-  border-color: #9fb7b9;
+  position: relative;
+  anchor-name: --profile;
+  padding: 0;
   color: var(--blue);
   width: 44px;
+  background: var(--wash);
+  border-color: #9fb7b9;
   border-radius: 50%;
-  padding: 0;
 }
+.avatar svg {
+  position: absolute;
+  right: -.2rem;
+  bottom: 0;
+  width: 1.1rem;
+  padding: .15rem;
+  border-radius: 50%;
+  color: var(--linen);
+  background: var(--blue);
+}
+.avatar:has(+ :popover-open) svg { transform: rotate(180deg) }
 .account {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-  border-top: 1px solid var(--line);
-  margin-top: .85rem;
-  padding-top: .65rem;
-  gap: .35rem 1rem;
+  position: fixed;
+  position-anchor: --profile;
+  inset: 5rem calc((100% - var(--page-width)) / 2) auto auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  margin: .5rem 0 0;
+  width: min(20rem, 85vw);
+  max-height: calc(100dvh - 7rem);
+  padding: 1rem 1rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--linen);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
-.account span { margin-right: auto; color: var(--muted) }
-.guest-access { flex-basis: 100%; margin: .3rem 0 0; color: var(--muted); text-wrap: pretty }
+.account > .plain { display: block; margin-top: .5rem }
+.account .cookbook-picker {
+  padding: .75rem 0;
+  margin: .75rem 0 0;
+  border-block: 1px solid var(--line);
+}
+.account .cookbook-picker h2 { margin: 0; font-size: 1.35rem; color: var(--blue) }
+.account .cookbook-picker button { gap: .7rem; padding: .6rem .75rem }
+.account .cookbook-picker strong { font-size: 1.1rem }
+.account .cookbook-picker [aria-current] {
+  opacity: 1;
+  background: var(--wash);
+  border-color: var(--stitch);
+  color: var(--blue);
+}
+.guest-access { margin: .3rem 0 0; color: var(--muted); text-wrap: pretty }
 .workspace main, .edition { width: var(--page-width); margin-inline: auto }
 .workspace main { flex: 1; padding-block: var(--gutter) }
 .email-confirmation, .cookbook-picker { max-width: 32rem; padding: var(--gutter); margin: 6vh auto }
@@ -173,7 +206,7 @@
   header.masthead { padding-bottom: .8rem }
   .masthead h1 { margin-right: auto }
   .masthead nav { order: 1; flex-basis: 100%; justify-content: center; gap: 2rem }
-  .masthead [aria-current]::after { bottom: 0 }
+  .masthead nav [aria-current]::after { bottom: 0 }
   .index-heading { gap: .8rem 1.3rem }
   .feature { padding-inline: 0; grid-template-columns: 51% 46% }
   .recipe-search { width: 14rem }
