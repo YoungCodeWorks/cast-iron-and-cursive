@@ -26,7 +26,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: src/client/package-lock.json
+          cache-dependency-path: |
+            src/client/package-lock.json
+            .railway/package-lock.json
+      - name: Check the Railway declaration offline
+        run: |
+          npm ci --prefix .railway --ignore-scripts
+          npm --prefix .railway test
       - run: npm ci --prefix src/client
       - run: npm --prefix src/client run contract -- --check
       - run: dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
