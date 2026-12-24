@@ -49,7 +49,9 @@ Choose **Sign in with email** and use `sam@example.test` with the [test code hel
 - Choose **The Orchard Table** to organize recipes, review submissions and manage invitations.
 - Choose **The Garden Table** to contribute to a separate, initially empty cookbook.
 
-Select your initials → **Switch cookbook** to change books. A single active membership opens directly. The selected cookbook is shared across tabs in this browser. Reload a stale tab before editing. Another browser can have a different cookbook open.
+Select your initials in the top right. Under **Switch cookbook**, the account drawer shows your current cookbook and your role in each book. Choose another cookbook to open it, or tap outside the drawer to stay on the current page. If you have unsaved recipe changes, you’ll be asked before discarding them.
+
+A single active membership opens directly and has no switcher. The selected cookbook is shared across tabs in this browser. Reload a stale tab before editing. Another browser can have a different cookbook open.
 
 ## Try a round trip
 
