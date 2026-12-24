@@ -1,5 +1,6 @@
 using CastIronAndCursive.Family;
 using CastIronAndCursive.Recipes;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
@@ -8,8 +9,10 @@ using Npgsql;
 
 namespace CastIronAndCursive.Database;
 
-public sealed class CookbookDbContext(DbContextOptions<CookbookDbContext> options) : DbContext(options)
+public sealed class CookbookDbContext(DbContextOptions<CookbookDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         FamilySchema.Configure(model);

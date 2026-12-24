@@ -5,9 +5,15 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using CastIronAndCursive.Database;
+using CastIronAndCursive.Family;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 // Project-based Aspire hosts share build outputs. CI can run the published hosts concurrently.
@@ -17,6 +23,8 @@ public sealed class CookbookFixture : IAsyncLifetime
 {
     private WebApplication? provider;
     private DistributedApplication? app;
+    private readonly string certificate = SessionKeyTests.CreateCertificate();
+    private readonly string nextCertificate = SessionKeyTests.CreateCertificate();
     private string cookbook = null!;
     public Uri Web => app!.GetEndpoint("web", "http");
     public Uri Api { get; private set; } = null!;
@@ -46,6 +54,12 @@ public sealed class CookbookFixture : IAsyncLifetime
                 .WithEnvironment("Family__OwnerName", "  Sam Baker  ")
                 .WithEnvironment("Family__Name", "The Orchard Table");
 
+        var key = builder.AddParameter("session-certificate", () => certificate, secret: true);
+        var incoming = builder.AddParameter("next-session-certificate", () => nextCertificate, secret: true);
+        builder.CreateResourceBuilder(builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "api"))
+            .WithEnvironment("SessionKeys__Certificate", key)
+            .WithEnvironment("SessionKeys__PreviousCertificate", incoming);
+
         app = await builder.BuildAsync(token);
         await app.StartAsync(token);
         await app.ResourceNotifications.WaitForResourceHealthyAsync("cookbook", token);
@@ -58,6 +72,55 @@ public sealed class CookbookFixture : IAsyncLifetime
         ScriptDatabase = (await app.GetConnectionStringAsync("scripts", token))!;
         if (builder.Resources.Any(r => r.Name == "web"))
             await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
+    }
+
+    private WebApplication RotatedReplica(string? previous)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.Configuration["SessionKeys:Certificate"] = nextCertificate;
+        builder.Configuration["SessionKeys:PreviousCertificate"] = previous;
+        builder.Services.AddDbContext<CookbookDbContext>(options => options.UseNpgsql(cookbook));
+        builder.AddFamilySessionKeys<CookbookDbContext>(preview: false);
+        builder.Services.AddAuthentication().AddCookie();
+        return builder.Build();
+    }
+
+    public async Task CheckNewCertificateAsync(System.Net.CookieContainer cookies, Guid guestId)
+    {
+        await using var replica = RotatedReplica(previous: null);
+        var options = replica.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var cookie = cookies.GetCookies(Api)[FamilyModule.SessionCookie(preview: false)];
+        var ticket = options.TicketDataFormat.Unprotect(cookie!.Value);
+        Assert.Equal(guestId.ToString(), ticket?.Principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+    }
+
+    public async Task RotateAndRestartApiAsync(CancellationToken token)
+    {
+        await using var replica = RotatedReplica(certificate);
+        var manager = replica.Services.GetRequiredService<IKeyManager>();
+        var original = Assert.Single(manager.GetAllKeys());
+        Assert.NotNull(original.CreateEncryptor());
+        var now = DateTimeOffset.UtcNow;
+        var next = manager.CreateNewKey(now, now.AddDays(90));
+        Assert.NotEqual(original.KeyId, next.KeyId);
+
+        await using var db = OpenCookbook();
+        Assert.Equal(2, await db.DataProtectionKeys.CountAsync(token));
+        Assert.True(await db.DataProtectionKeys.AllAsync(k => k.Xml!.Contains("<encryptedSecret") &&
+            !k.Xml.Contains("<masterKey"), token));
+        await RestartApiAsync(token);
+    }
+
+    public async Task RestartApiAsync(CancellationToken token)
+    {
+        var events = app!.ResourceNotifications;
+        var before = await events.WaitForResourceHealthyAsync("api", token);
+        var started = before.Snapshot.StartTimeStamp ?? throw new InvalidOperationException("Missing API start time.");
+        var result = await app.ResourceCommands.ExecuteCommandAsync(before.ResourceId, KnownResourceCommands.RestartCommand, token);
+        Assert.True(result.Success, result.Message);
+        await events.WaitForResourceAsync("api", e => e.Snapshot.StartTimeStamp > started &&
+            e.Snapshot.State?.Text == KnownResourceStates.Running && e.Snapshot.HealthStatus == HealthStatus.Healthy, token);
     }
 
     internal CookbookDbContext OpenCookbook() => OpenDatabase(cookbook);

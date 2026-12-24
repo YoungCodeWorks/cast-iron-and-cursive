@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,6 +30,12 @@ public static class FamilySchema
 {
     public static void Configure(ModelBuilder model)
     {
+        var keys = model.Entity<DataProtectionKey>();
+        keys.ToTable("session_keys");
+        keys.Property(k => k.Id).HasColumnName("id");
+        keys.Property(k => k.FriendlyName).HasColumnName("friendly_name");
+        keys.Property(k => k.Xml).HasColumnName("xml").IsRequired();
+
         var families = model.Entity<FamilyRow>();
         families.ToTable("families", table => table.HasCheckConstraint("families_name_check", "btrim(name) <> ''"));
         families.Property(f => f.Id).HasColumnName("id").HasDefaultValueSql("gen_random_uuid()");

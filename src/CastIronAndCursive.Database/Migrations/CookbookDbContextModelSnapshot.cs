@@ -16,7 +16,7 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224003853_DescopeOnly";
+    public override string LastMigrationId => "20261224010735_DurableSessionKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -281,6 +281,29 @@ partial class CookbookDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("photo_position", "position BETWEEN 0 AND 11");
                     });
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("FriendlyName")
+                    .HasColumnType("text")
+                    .HasColumnName("friendly_name");
+
+                b.Property<string>("Xml")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("xml");
+
+                b.HasKey("Id");
+
+                b.ToTable("session_keys");
             });
 
         modelBuilder.Entity("CastIronAndCursive.Family.MemberRow", b =>

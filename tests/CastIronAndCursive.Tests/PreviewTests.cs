@@ -18,6 +18,9 @@ public partial class PreviewTests
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
         if (environment == "Production")
         {
+            var key = builder.AddParameter("session-certificate", SessionKeyTests.CreateCertificate, secret: true);
+            builder.CreateResourceBuilder(builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "api"))
+                .WithEnvironment("SessionKeys__Certificate", key);
             var migrations = builder.Resources.OfType<ExecutableResource>().Single(r => r.Name == "migrations");
             builder.CreateResourceBuilder(migrations).WithArgs(Migration.InitialDatabase);
         }

@@ -72,7 +72,7 @@ dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 
 ## Configure both hosts
 
-1. Configure [Descope and the initial owner](access.md#configure-descope-for-the-hosted-beta) and `ConnectionStrings__cookbook` with an Npgsql connection string on the backend. Apply the [migration bundle](development.md#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
+1. Configure [Descope and the initial owner](access.md#configure-descope-for-the-hosted-beta), [session keys](#protect-session-keys) and `ConnectionStrings__cookbook` on the backend. Apply the [migration bundle](development.md#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api` and `/auth` to the API and keeps the browser on one origin. Use the [public frontend origin for Descope](access.md).
 3. Bind each service to its assigned port using `ASPNETCORE_HTTP_PORTS`. Check `/health` and `/alive` on each service. API readiness includes the configured database. Check `/api/me` through the frontend to verify the proxy connection. For the two-domain beta, run this check on the app hostname.
 4. Create a private [Railway bucket](https://docs.railway.com/storage-buckets) and add its read/write variable references to the **API only**. Replace `Bucket` with the bucket service name. Use the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
@@ -88,6 +88,22 @@ Photos__Region=${{Bucket.REGION}}
 The default URL style is virtual-hosted. Set `Photos__ForcePathStyle=true` only if the bucket’s Credentials tab specifies path style. Aspire sets this for local SeaweedFS. The API needs GetObject, PutObject and DeleteObject in the private bucket. Without storage configuration, uploads and authorized photo reads return 503. Typed entry still works.
 
 Back up the bucket together with PostgreSQL. Each family, recipe and photo UUID (lowercase, without hyphens) identifies a prefix containing `original` and `preview`. Preserve keys on restore. Compare against **all** revision rows before reclaiming any unreferenced objects left by an interrupted write. Rolling back the photo migration drops photo references, so restore the matching database backup to recover them.
+
+## Protect session keys
+
+The family API uses ASP.NET Core Data Protection to protect browser cookies. `PersistKeysToDbContext` stores the key ring in the cookbook database’s `session_keys` table. All replicas must share that database, the certificate settings and the application name `CastIronAndCursive.Family.{EnvironmentName}`. Keep the environment name stable across releases. Local preview is isolated. Restrict table access to the API and authorized database maintenance.
+
+Before the first production rollout, set `SessionKeys__Certificate` privately on the Railway API service. Supply the base64 encoding of a passwordless PFX containing the certificate and its RSA private key. Treat the entire value as a secret. Keep it out of the frontend, source control, command history, logs and CI artifacts. Back up the encrypted key ring with PostgreSQL and keep the corresponding certificates and private keys in a separate restricted vault.
+
+Apply the migration before starting the first replica. Rolling it back drops `session_keys`, so back up the database first. Cookies issued with an earlier container’s private key ring may require a [fresh sign-in or invitation](access.md#recover-device-access). For later deployments, replace one replica at a time and [verify session continuity](development.md#rehearse-session-recovery) before retiring the old replicas.
+
+### Rotate keys and certificates
+
+Data Protection periodically creates new keys. Keep older keys available so existing cookies remain readable. A wrapping certificate protects those keys at rest. [Changing the certificate](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview#unprotect-keys-with-any-certificate-unprotectkeyswithanycertificate) affects newly written keys and leaves existing rows encrypted under their original certificate.
+
+1. Preload the incoming PFX as `SessionKeys__PreviousCertificate` on every replica while keeping the current certificate active. This optional setting supplies a second decryption certificate. If both settings are already needed, stop and plan a separate key transition.
+2. Once every replica can read both certificates, switch `SessionKeys__Certificate` to the new PFX and `SessionKeys__PreviousCertificate` to the old one. Verify existing sessions after a restart and new sessions after the next Data Protection key activates.
+3. Keep the previous certificate configured for at least 30 days after the last replica stops issuing or renewing cookies with keys protected by it. This covers guests who have not returned since rotation. Verify a restored copy and the required sessions without the previous setting before removing it. Keep the private key in the vault while any retained backup needs it. Routine rotation does not revoke access. Follow the [incident procedure](access.md#recover-device-access) for exposed keys.
 
 ## Launch the invite-only beta
 
