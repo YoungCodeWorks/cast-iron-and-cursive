@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { exportPKCS8, exportSPKI, generateKeyPair } from 'jose'
 import { run } from './deploy.mjs'
-import { fixture } from './fixture.mjs'
 import { digestOf } from './plan.mjs'
 
 const keys = await generateKeyPair('RSA-OAEP-256', { extractable: true })
@@ -27,7 +26,8 @@ function scenario(t) {
     before: { healthcheckTimeout: 60 }, after: { healthcheckTimeout: 65, startCommand: privateValue },
   }]
   const f = {
-    ...fixture(), dir, env, envelope: join(dir, 'reviewed.jwe'), main: sha, result: 'success',
+    dir, env, envelope: join(dir, 'reviewed.jwe'), main: sha, result: 'success',
+    rules: [{ type: 'required_reviewers', reviewers: [{}] }],
     plan: { kind: 'railway.config.plan', version: 1, cliVersion: '5.91.2', environmentId: 'env',
       sourceTree: tree, configEtag: 'initial', changeSet: { changes }, diff: privateValue },
     role: 'VIEWER', etag: 'initial', staged: false, code: 2, commands: [],
@@ -50,7 +50,9 @@ function scenario(t) {
     if (url.endsWith('/verify.yml/runs?branch=main&event=push&head_sha=' + sha))
       return Response.json({ workflow_runs: [{ head_sha: sha, head_branch: 'main', event: 'push',
         status: 'completed', conclusion: f.result }] })
-    return f.fetch(url)
+    if (url.endsWith('/environments/railway-infrastructure'))
+      return Response.json({ protection_rules: f.rules })
+    assert.fail('Unexpected GitHub request')
   }
   const cli = (args, credentials) => {
     f.commands.push(args[0])
@@ -74,7 +76,7 @@ function scenario(t) {
   return f
 }
 
-test('only encrypted bytes leave planning, approval applies those exact bytes and checks convergence', async t => {
+test('apply uses the exact encrypted plan and checks for drift even after a new merge', async t => {
   const f = scenario(t)
   const webhook = 'https://example.invalid/hook/FAKE-WEBHOOK-123'
   f.plan.changeSet.changes.push({
@@ -110,7 +112,6 @@ test('no change skips approval, artifact and apply', async t => {
   await f.run('plan')
   assert.deepEqual(readdirSync(f.dir), ['summary'])
   assert.deepEqual(f.commands, ['plan'])
-  assert.deepEqual(f.calls, [])
 })
 
 for (const [name, change, error] of [
@@ -121,7 +122,7 @@ for (const [name, change, error] of [
   ['inconsistent exit code', f => { f.code = 0 }, /Unexpected/],
   ['wrong target', f => { f.plan.environmentId = 'other' }, /Unexpected/],
   ['destructive change', f => { f.plan.changeSet.changes[0].kind = 'resource.delete' }, /Destructive/],
-  ['missing protection', f => { f.target.protection_rules = [] }, /reviewer/],
+  ['missing reviewer rule', f => { f.rules = [] }, /reviewer/],
 ]) {
   test(name + ' cannot schedule an apply', async t => {
     const f = scenario(t)
@@ -132,7 +133,7 @@ for (const [name, change, error] of [
 }
 
 for (const [name, change, error] of [
-  ['rejection', f => { f.review.state = 'rejected' }, /needs approval/],
+  ['removed reviewers', f => { f.rules[0].reviewers = [] }, /reviewer/],
   ['new commit', f => { f.main = 'c'.repeat(40) }, /Superseded/],
   ['failed Verify rerun', f => { f.result = 'failure' }, /Verify/],
   ['changed production', f => { f.etag = 'new' }, /Production changed/],

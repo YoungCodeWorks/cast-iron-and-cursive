@@ -11,8 +11,8 @@ These checks need no Railway credentials. The live plan is a separate step.
 Once enabled, the [Railway success event](../.github/workflows/railway-deployed.yml) for each deployed `main` revision starts a preview. This keeps the approval wait out of [Railway's application CI checks](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) and catches earlier infrastructure changes when merges overlap. Before introducing watch paths in #63, revisit how commits without a frontend build signal readiness. For a retry or drift check after a completed application deployment, choose **Actions → Railway infrastructure → Run workflow → main**. Manual runs also allow a failed deployment so you can repair infrastructure drift. If the status is pending or unavailable, the preview skips. A new run requires a successful Verify on the same commit. PRs only run offline tests.
 
 1. Read the proposed changes in the plan job summary. Use **View current production settings in Railway** to compare them with the live environment. The link includes the project and environment IDs and opens the dashboard using your own Railway access. The proposal stays in GitHub. Review the commit for omitted settings and reject anything you cannot account for.
-2. A clean plan (exit 0) finishes immediately. An actionable plan (exit 2 with a valid saved plan) waits for **Review deployments → railway-infrastructure**. Only `davidallyoung` can approve. CLI errors, deletes and destructive changes stop before approval. Handle destructive work separately with a recovery plan.
-3. Approval releases the write credential to the apply job. It rechecks the policy, approval history, latest verified commit, Railway version and outstanding dashboard edits. It downloads the specific encrypted artifact from this run and checks the plan digest, run, attempt, commit, source tree and target before applying those exact bytes. A final read-only plan must return 0.
+2. A clean plan (exit 0) finishes immediately. An actionable plan (exit 2 with a valid saved plan) waits for **Review deployments → railway-infrastructure**. GitHub enforces the required reviewer configured on that environment. CLI errors, deletes and destructive changes stop before approval. Handle destructive work separately with a recovery plan.
+3. GitHub releases the write credential and decryption key to the apply job after approval. The job checks the latest verified commit, Railway version and outstanding dashboard edits. It downloads the specific encrypted artifact from this run and checks the plan digest, run, attempt, commit, source tree and target before applying those exact bytes. A final read-only plan must return 0.
 
 ## Set up before enabling
 
@@ -24,11 +24,7 @@ Once enabled, the [Railway success event](../.github/workflows/railway-deployed.
    | `railway-plan` | No approval required | `RAILWAY_VIEWER_TOKEN` for the dedicated Viewer |
    | `railway-infrastructure` | Only `davidallyoung` as required reviewer. Leave **Prevent self-review** unchecked. Disable administrator bypass. | `RAILWAY_TOKEN` scoped to the production project environment and `RAILWAY_PLAN_PRIVATE_KEY` |
 
-3. Before adding any write credentials, verify the protection rules. Run the following from the repository root after installing dependencies and signing in with GitHub CLI. It must exit successfully. The workflow repeats the same check before requesting approval and again before apply.
-
-   ```powershell
-   gh auth token | node --input-type=module -e "import {readFileSync} from 'node:fs'; import {checkApproval} from './.railway/approval.mjs'; await checkApproval(fetch,readFileSync(0,'utf8').trim())"
-   ```
+3. Before adding write credentials, confirm the saved GitHub settings above. GitHub controls who can approve, self-review and administrator bypass. The workflow only checks that a required reviewer rule is present before scheduling and applying a plan. Removing the rule blocks deployment. Changing the reviewer in GitHub changes who can approve.
 
 4. Generate a dedicated RSA key pair in a private location outside the checkout. Store the PKCS#8 private PEM only in the protected environment. Use the SPKI public PEM for the repository Actions variable `RAILWAY_PLAN_PUBLIC_KEY`. Set `RAILWAY_PROJECT_ID` and `RAILWAY_ENVIRONMENT_ID` to the IDs for **Cast Iron and Cursive** and **production**. Keep all tokens out of repository secrets and variables.
 

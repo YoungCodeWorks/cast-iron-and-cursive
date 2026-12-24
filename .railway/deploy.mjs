@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { checkApproval, checkRevision } from './approval.mjs'
+import { checkRevision, requireReviewers } from './github.mjs'
 import { digestOf, inspect, open, seal, summary } from './plan.mjs'
 
 // The CLI can fold outstanding dashboard changes into an apply. Refuse a busy environment.
@@ -61,7 +61,7 @@ export async function run(mode, env, tree, request = fetch, cli = railway) {
   const encrypted = join(env.RUNNER_TEMP, 'reviewed.jwe')
   try {
     if (apply) {
-      await checkApproval(request, env.GH_TOKEN, { id: binding.run, attempt: binding.attempt })
+      await requireReviewers(request, env.GH_TOKEN)
       const bytes = await open(readFileSync(encrypted, 'utf8'), binding, env.PLAN_DIGEST, env.PLAN_PRIVATE_KEY)
       const plan = inspect(bytes, target, 2)
       const etag = await preflight(request, target, env.RAILWAY_TOKEN, true)
@@ -88,7 +88,7 @@ export async function run(mode, env, tree, request = fetch, cli = railway) {
     if (mode === 'verify') throw new Error('Changes remain after apply. Review a new plan.')
     if (plan.destructive || plan.changeSet.changes.some(c => c.severity === 'destructive' || c.kind.endsWith('.delete')))
       throw new Error('Destructive change requires separate review. No apply scheduled.')
-    await checkApproval(request, env.GH_TOKEN)
+    await requireReviewers(request, env.GH_TOKEN)
     writeFileSync(encrypted, await seal(bytes, binding, env.PLAN_PUBLIC_KEY))
     appendFileSync(env.GITHUB_OUTPUT, 'digest=' + digest + '\n')
   } finally {
