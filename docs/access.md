@@ -19,7 +19,7 @@ Follow the [deployment guide](deployment.md#launch-the-invite-only-beta) for the
 | `Authentication__Descope__Enabled` | `true` |
 | `Authentication__Descope__Issuer` | `https://api.descope.com/<production-project-id>` |
 | `Authentication__Descope__ClientId` | Production application client ID |
-| `Authentication__Descope__ClientSecret` | Confidential client secret |
+| `Authentication__Descope__ClientSecret` | Store the confidential client secret as a [sealed Railway variable](deployment.md#supply-application-secrets) |
 | `Authentication__Descope__PublicOrigin` | `https://app.castironandcursive.com` |
 | `Family__OwnerEmail` | Verified address of the first owner |
 | `Family__OwnerName` | Optional display name for the first owner’s recipe credits, up to 100 characters. Defaults to “Owner”. |

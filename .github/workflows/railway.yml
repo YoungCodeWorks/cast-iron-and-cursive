@@ -1,0 +1,128 @@
+name: Railway infrastructure
+
+on:
+  workflow_run:
+    workflows: ["Railway application deployed"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+  RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+
+jobs:
+  ready:
+    if: >-
+      vars.RAILWAY_INFRA_ENABLED == 'true' &&
+      github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'deployment_status' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_sha == github.sha &&
+         github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      deployments: read
+    outputs:
+      ready: ${{ steps.app.outputs.ready }}
+    steps:
+      - name: Keep manual retries out of Railway's Wait for CI
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Missing or unavailable status must not fail the application's check suite.
+          api="repos/$GITHUB_REPOSITORY/deployments"
+          if id=$(gh api "$api?sha=$GITHUB_SHA&environment=Cast%20Iron%20and%20Cursive%20%2F%20production&per_page=1" \
+              --jq '.[0] | select(.creator.id == 68434857) | .id') &&
+             [[ "$id" =~ ^[0-9]+$ ]] &&
+             state=$(gh api "$api/$id/statuses?per_page=1" --jq '.[0] | select(.creator.id == 68434857) | .state') &&
+             [[ "$state" =~ ^(success|failure|error)$ ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No preview. Confirm the Railway app deployment finished and start a new run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  plan:
+    needs: ready
+    if: needs.ready.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: railway-plan
+    outputs:
+      digest: ${{ steps.preview.outputs.digest }}
+      artifact: ${{ steps.save.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/railway
+      - name: Preview production
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
+          PLAN_PUBLIC_KEY: ${{ vars.RAILWAY_PLAN_PUBLIC_KEY }}
+        run: node .railway/deploy.mjs plan
+      - id: save
+        if: steps.preview.outputs.digest != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-plan-${{ github.run_id }}
+          path: ${{ runner.temp }}/reviewed.jwe
+          if-no-files-found: error
+          retention-days: 1
+
+  apply:
+    needs: plan
+    if: needs.plan.outputs.digest != '' && needs.plan.outputs.artifact != '' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only eligible, nonempty plans compete for the production lock.
+    concurrency:
+      group: railway-infrastructure-production
+      cancel-in-progress: false
+    environment: railway-infrastructure
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/railway
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Apply the approved plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
+          PLAN_PRIVATE_KEY: ${{ secrets.RAILWAY_PLAN_PRIVATE_KEY }}
+        run: node .railway/deploy.mjs apply
+
+  verify:
+    needs: apply
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: railway-plan
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/railway
+      - name: Require a clean follow-up plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
+        run: node .railway/deploy.mjs verify

@@ -6,6 +6,8 @@ These instructions are for authorized deployments of Cast Iron & Cursive. See th
 
 [`.railway/railway.ts`](../.railway/railway.ts) describes the existing `frontend` in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
 
+For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). It stays disabled until a read-only account can produce accurate previews and the production approval environment is protected.
+
 Run these checks from the repository root with Node.js 24 or 26. CI type-checks the declaration and checks the public notice configuration without Railway credentials.
 
 ```sh
@@ -29,6 +31,14 @@ The importer uses `preserve()` to keep existing variable values in Railway. Supp
 
 For later changes, edit the TypeScript file and review the diff, redacted plan and expected cost together. Only run [`railway config apply`](https://docs.railway.com/cli/config) after explicit approval for the same project, environment and changes. Verify the next plan shows no changes. Keep production credentials out of PR jobs.
 
+### Supply application secrets
+
+Use [sealed Railway variables](https://docs.railway.com/variables#sealed-variables) only for secrets. Supply secret values directly to the service that needs them and select **Seal** in the variable menu. Examples include the Descope client secret, session certificates containing private keys and any credential-bearing connection string you supply. Keep public settings such as `CookbookHost`, `ApiOrigin` and the Descope client ID readable.
+
+For credentials Railway manages, use [service references](https://docs.railway.com/variables#reference-variables) such as `${{Bucket.SECRET_ACCESS_KEY}}` so you never copy the underlying value. In `.railway/railway.ts`, use `preserve()` for sealed variables. It keeps the value already in Railway and does not seal it. Never pass application secrets through the GitHub planning job.
+
+Sealing is irreversible. Provision sealed values separately for each environment, including duplicates. To rotate one, use **Edit** on the individual variable and start a fresh infrastructure plan after the change.
+
 ## Deploy the public beta notice
 
 Only the public landing page is exempt from the [security review for automatic deployments](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34). Keep the app hostname unattached, `ApiOrigin` unset and the API, database, storage and Descope credentials out of this deployment. The exemption ends before connecting a backend or inviting families.
@@ -36,7 +46,7 @@ Only the public landing page is exempt from the [security review for automatic d
 1. Use a single `frontend` service. Set `CookbookHost=app.castironandcursive.com` before exposing it. This reserves the cookbook for that hostname. Without this variable the frontend shows the regular cookbook cover.
 2. Use the repository root as the build context. Set [`RAILWAY_DOCKERFILE_PATH`](https://docs.railway.com/builds/dockerfiles#custom-dockerfile-path) to `/release/frontend/Dockerfile` and set the health check to `/health` with a 60-second timeout. Leave custom build, start and pre-deploy commands empty.
 3. Check that the current `main` commit passed the [verification workflow](../.github/workflows/verify.yml) before connecting `YoungCodeWorks/cast-iron-and-cursive` on `main`. Connecting the repository can start a build immediately.
-4. Verify [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) in the frontend service’s **Settings → Source**. If it is off, review the plan for `checkSuites: true`, apply the approved correction and verify the setting again. On subsequent pushes to `main`, confirm Railway waits for GitHub Actions before building the [frontend Dockerfile](../release/frontend/Dockerfile). GitHub Actions needs no Railway credentials.
+4. Verify [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) in the frontend service’s **Settings → Source**. If it is off, review the plan for `checkSuites: true`, apply the approved correction and verify the setting again. On subsequent pushes to `main`, confirm Railway waits for GitHub Actions before building the [frontend Dockerfile](../release/frontend/Dockerfile). The application build checks need no Railway credentials.
 5. Attach a generated Railway hostname or `castironandcursive.com` to the frontend. Check that `/` and `/index.html` show “Internal beta by invitation only”, `/health` returns 200 and `/client-config`, `/api/me`, `/auth/descope` and `/auth/descope/callback` return 404.
 
 ## Build directly on Railway
@@ -93,7 +103,7 @@ Back up the bucket together with PostgreSQL. Each family, recipe and photo UUID 
 
 The family API uses ASP.NET Core Data Protection to protect browser cookies. `PersistKeysToDbContext` stores the key ring in the cookbook database’s `session_keys` table. All replicas must share that database, the certificate settings and the application name `CastIronAndCursive.Family.{EnvironmentName}`. Keep the environment name stable across releases. Local preview is isolated. Restrict table access to the API and authorized database maintenance.
 
-Before the first production rollout, set `SessionKeys__Certificate` privately on the Railway API service. Supply the base64 encoding of a passwordless PFX containing the certificate and its RSA private key. Treat the entire value as a secret. Keep it out of the frontend, source control, command history, logs and CI artifacts. Back up the encrypted key ring with PostgreSQL and keep the corresponding certificates and private keys in a separate restricted vault.
+Before the first production rollout, set `SessionKeys__Certificate` as a [sealed variable](#supply-application-secrets) on the Railway API service. Supply the base64 encoding of a passwordless PFX containing the certificate and its RSA private key. Treat the entire value as a secret. Keep it out of the frontend, source control, command history, logs and CI artifacts. Back up the encrypted key ring with PostgreSQL and keep the corresponding certificates and private keys in a separate restricted vault.
 
 Apply the migration before starting the first replica. Rolling it back drops `session_keys`, so back up the database first. Cookies issued with an earlier container’s private key ring may require a [fresh sign-in or invitation](access.md#recover-device-access). For later deployments, replace one replica at a time and [verify session continuity](development.md#rehearse-session-recovery) before retiring the old replicas.
 
@@ -101,7 +111,7 @@ Apply the migration before starting the first replica. Rolling it back drops `se
 
 Data Protection periodically creates new keys. Keep older keys available so existing cookies remain readable. A wrapping certificate protects those keys at rest. [Changing the certificate](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview#unprotect-keys-with-any-certificate-unprotectkeyswithanycertificate) affects newly written keys and leaves existing rows encrypted under their original certificate.
 
-1. Preload the incoming PFX as `SessionKeys__PreviousCertificate` on every replica while keeping the current certificate active. This optional setting supplies a second decryption certificate. If both settings are already needed, stop and plan a separate key transition.
+1. Preload the incoming PFX as the sealed variable `SessionKeys__PreviousCertificate` on every replica while keeping the current certificate active. This optional setting supplies a second decryption certificate. If both settings are already needed, stop and plan a separate key transition.
 2. Once every replica can read both certificates, switch `SessionKeys__Certificate` to the new PFX and `SessionKeys__PreviousCertificate` to the old one. Verify existing sessions after a restart and new sessions after the next Data Protection key activates.
 3. Keep the previous certificate configured for at least 30 days after the last replica stops issuing or renewing cookies with keys protected by it. This covers guests who have not returned since rotation. Verify a restored copy and the required sessions without the previous setting before removing it. Keep the private key in the vault while any retained backup needs it. Routine rotation does not revoke access. Follow the [incident procedure](access.md#recover-device-access) for exposed keys.
 

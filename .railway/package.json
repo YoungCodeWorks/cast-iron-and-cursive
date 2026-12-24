@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsc --noEmit --strict --module nodenext --target es2024 railway.ts && node check.mjs",
+    "test": "tsc --noEmit --strict --module nodenext --target es2024 railway.ts && node check.mjs && node --test *.test.mjs",
     "plan": "cd .. && railway config plan --project \"Cast Iron and Cursive\" --environment production --detailed-exit-code",
     "pull": "cd .. && railway config pull --project \"Cast Iron and Cursive\" --environment production --variables managed"
   },
   "devDependencies": {
+    "jose": "6.3.1",
     "railway": "3.26.0",
     "typescript": "7.1.2"
   }
