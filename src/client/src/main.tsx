@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/fraunces/latin-600.css'
 import '@fontsource/caveat/latin-500.css'
@@ -14,6 +14,10 @@ import { RecipeBook } from './RecipeBook'
 const tabs = { published: 'Cookbook', mine: 'My recipes', pending: 'Review', members: 'Members' }
 type Page = keyof typeof tabs | 'add' | 'cover' | 'choose'
 
+function warnBeforeLeaving(event: BeforeUnloadEvent) {
+  event.preventDefault()
+}
+
 function Workspace({ member, session }: { member: Member; session: Session }) {
   const cookbooks = session.cookbooks ?? []
   const [{ page, revision }, setView] = useState<{ page: Page; revision: number }>(() => ({
@@ -23,22 +27,23 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
   const [dirty, setDirty] = useState(false)
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(0)
-  const [accountOpen, setAccountOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const account = useRef<HTMLDivElement>(null)
   const { run, busy, error } = useRequest()
 
   useEffect(() => {
+    if (error) account.current?.showPopover()
+  }, [error])
+
+  useEffect(() => {
     if (!dirty) return
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    window.addEventListener('beforeunload', warnBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
   }, [dirty])
 
   function navigate(next: Page, message?: string) {
     if (!message && dirty && !confirm('Discard your unsaved changes?')) return
     setDirty(false)
-    setAccountOpen(false)
     setNotice(message ?? '')
     setView({ page: next, revision: revision + 1 })
     window.scrollTo(0, 0)
@@ -46,15 +51,33 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
 
   async function signOut() {
     if (dirty && !confirm('Discard your unsaved changes and sign out?')) return
-    setDirty(false)
     await api.logout()
-    location.replace('/')
+    reloadWorkspace()
   }
 
   async function selectCookbook(memberId: string) {
+    if (dirty && !confirm('Discard your unsaved changes and switch cookbooks?')) return
     await api.selectCookbook({ memberId })
+    reloadWorkspace()
+  }
+
+  function reloadWorkspace() {
+    setLeaving(true)
+    window.removeEventListener('beforeunload', warnBeforeLeaving)
     location.replace('/')
   }
+
+  const choices = cookbooks.map(book => {
+    const current = page !== 'choose' && book.memberId === member.id
+    return <button key={book.memberId} disabled={busy || current} aria-current={current || undefined}
+      onClick={() => run(() => selectCookbook(book.memberId))}>
+      <Book />
+      <span>
+        <strong>{book.name}</strong>
+        <small>{book.role}{current && ' (current)'}</small>
+      </span>
+    </button>
+  })
 
   if (page === 'choose') return (
     <div className="book-shell workspace">
@@ -64,15 +87,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <p className="section">Signed in as {member.name}</p>
           <h2>Choose a cookbook</h2>
           {error && <p role="alert">{error}</p>}
-          {cookbooks.map(book =>
-            <button key={book.memberId} disabled={busy} onClick={() => run(() => selectCookbook(book.memberId))}>
-              <Book />
-              <span>
-                <strong>{book.name}</strong>
-                <small>{book.role}{revision > 0 && book.memberId === member.id && ' (current)'}</small>
-              </span>
-            </button>
-          )}
+          {choices}
           <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
         </section>
       </main>
@@ -85,7 +100,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
 
   const initials = member.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   return (
-    <div className="book-shell workspace">
+    <div className="book-shell workspace" inert={busy || leaving}>
       <header>
         <div className="masthead">
           <h1 className="brand"><button onClick={() => navigate('cover')}><Wordmark /></button></h1>
@@ -102,15 +117,19 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <button className="primary add" aria-label="Add recipe" onClick={() => navigate('add')}>
             <span aria-hidden="true">+</span> Add<span className="extra"> recipe</span>
           </button>
-          <button className="avatar" aria-label={`Account for ${member.name}`}
-            aria-expanded={accountOpen} aria-controls="account" onClick={() => setAccountOpen(!accountOpen)}>
+          <button className="avatar" aria-label={`Account for ${member.name}`} popoverTarget="account"
+            title={cookbooks.length > 1 ? `${session.familyName} · Switch cookbook` : undefined}>
             {initials}
+            {cookbooks.length > 1 && <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>}
           </button>
-          <div id="account" className="account" hidden={!accountOpen}>
+          <div ref={account} id="account" className="account" popover="auto" role="region" aria-label="Account">
             <strong>{member.name} ({member.role})</strong>
-            <span>{session.familyName}</span>
-            {cookbooks.length > 1 &&
-              <button className="plain" disabled={busy} onClick={() => navigate('choose')}>Switch cookbook</button>}
+            {cookbooks.length > 1 ?
+              <section className="cookbook-picker" aria-labelledby="switch-title">
+                <h2 id="switch-title">Switch cookbook</h2>
+                {choices}
+              </section> :
+              <div>{session.familyName}</div>}
             {!member.linked && session.descopeEnabled && <>
               <p className="guest-access">Link your email to reopen your drafts on another device. Descope will verify your address.</p>
               <a href="/auth/descope">Link email</a>
@@ -119,6 +138,7 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
               <p className="guest-access">Google is optional. If you sign out or switch devices, ask your organizer for a new link. Link Google now to sign back in on your own.</p>
               <a href="/auth/google">Link Google</a>
             </>}
+            {error && <p role="alert">{error}</p>}
             <button className="plain" disabled={busy} onClick={() => run(signOut)}>Sign out</button>
           </div>
         </div>
@@ -128,7 +148,6 @@ function Workspace({ member, session }: { member: Member; session: Session }) {
           <p role="alert">Email verification didn’t finish. Your profile hasn’t changed. Try Link email again.</p>}
         {new URLSearchParams(location.search).get('auth') === 'failed' &&
           <p role="alert">Unable to link this Google account. Try again or contact your organizer.</p>}
-        {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {page === 'members' ? <section className="sheet"><Members preview={session.preview} /></section> :
           <RecipeBook page={page} member={member} navigate={navigate} onPending={setPending} onDirty={setDirty} />}
