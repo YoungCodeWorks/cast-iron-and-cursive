@@ -79,8 +79,7 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
             var configured = new NpgsqlConnectionStringBuilder(fixture.EmptyDatabase);
             var start = new ProcessStartInfo(fixture.MigrationBundle);
             start.Environment["DOTNET_ENVIRONMENT"] = "Development";
-            start.Environment["Authentication__Google__ClientId"] = "";
-            start.Environment["Authentication__Google__ClientSecret"] = "";
+            start.Environment["Authentication__Descope__PublicOrigin"] = "";
             start.Environment["Family__OwnerEmail"] = "";
             if (migration is not null)
                 start.ArgumentList.Add(migration);
@@ -152,7 +151,7 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
     }
 
     [Fact]
-    public async Task GoogleRequiresMembershipAndLinksOnlyTheInvitedProfile()
+    public async Task DescopeRequiresMembershipAndLinksOnlyTheInvitedProfile()
     {
         using var owner = fixture.Session();
         using var outsider = fixture.Session();
@@ -160,13 +159,30 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
         await fixture.Login(outsider, "stranger", allowed: false);
         Assert.Equal(HttpStatusCode.Unauthorized, (await outsider.GetAsync("/api/recipes")).StatusCode);
         await fixture.Login(owner);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync("/auth/google")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.GetAsync("/signin-google")).StatusCode);
+        var ownerSession = await Read(await owner.GetAsync("/api/me"));
+        Assert.False(ownerSession.GetProperty("googleEnabled").GetBoolean());
+        Assert.True(ownerSession.GetProperty("descopeEnabled").GetBoolean());
+        Assert.False(ownerSession.GetProperty("preview").GetBoolean());
+        Assert.Equal("owner", ownerSession.GetProperty("member").GetProperty("role").GetString());
+        Assert.Equal("The Orchard Table", ownerSession.GetProperty("familyName").GetString());
+        Assert.Equal("Sam Baker", ownerSession.GetProperty("member").GetProperty("name").GetString());
+        var draft = await Read(await owner.PutAsJsonAsync($"/api/recipes/{Guid.NewGuid()}", new
+        {
+            action = "save", version = 0, title = "Biscuits", author = "Aunt A", ingredients = "½ tsp salt"
+        }));
+        Assert.Equal("Sam Baker", draft.GetProperty("submitter").GetString());
+        Assert.Equal("Aunt A", draft.GetProperty("author").GetString());
+        await fixture.Login(outsider, "other-owner", allowed: false);
+        await fixture.Login(outsider, "sam", allowed: false);
         using var member = await Contributor(owner, "Reader");
         var profile = (await Read(await member.GetAsync("/api/me"))).GetProperty("member");
         Assert.Equal("contributor", profile.GetProperty("role").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/members")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync("/api/invites", new { name = "Extra" })).StatusCode);
-        await fixture.Login(member, "owner", allowed: false);
-        await fixture.Login(member, "reader");
+        await fixture.LinkEmail(member, "owner", conflict: true);
+        await fixture.LinkEmail(member, "reader");
         (await member.PostAsync("/api/logout", null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await member.GetAsync("/api/recipes")).StatusCode);
 
@@ -220,7 +236,7 @@ public partial class AppHostTests(CookbookFixture fixture) : IClassFixture<Cookb
         db.Add(family);
         db.Add(new MemberRow
         {
-            FamilyId = family.Id, Name = "Other organizer", Role = "organizer", GoogleSubject = "other"
+            FamilyId = family.Id, Name = "Other organizer", Role = "organizer", DescopeIssuer = fixture.Provider, DescopeSubject = "other"
         });
         await db.SaveChangesAsync();
         using var other = fixture.Session();

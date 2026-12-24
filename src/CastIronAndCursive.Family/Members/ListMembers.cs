@@ -22,11 +22,11 @@ internal static class ListMembers
         var members = await db.Set<MemberRow>()
             .Where(m => m.FamilyId == familyId)
             .OrderBy(m => m.Name).ThenBy(m => m.Id)
-            .Select(m => new DirectoryMember(m.Id, m.FamilyId, m.Name, m.Role, m.GoogleSubject != null || m.DescopeSubject != null,
+            .Select(m => new DirectoryMember(m.Id, m.FamilyId, m.Name, m.Role, m.DescopeSubject != null,
                 m.Role == "owner" || m.Role == "organizer",
                 m.RemovalId != null ? "removed" : m.InvitationCancelled ? "cancelled" :
                 m.InviteExpiresAt == null ? "active" : m.InviteExpiresAt > DateTimeOffset.UtcNow ? "pending" : "expired",
-                m.RemovalId, m.DescopeSubject != null))
+                m.RemovalId, m.DescopeSubject != null && m.DescopeIssuer != FamilyModule.SampleIssuer))
             .ToArrayAsync(token);
         return Results.Ok(members);
     }

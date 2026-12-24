@@ -44,7 +44,7 @@ internal static class IssueInvitation
         var secret = Invitation.CreateToken();
         var replaced = await db.Set<MemberRow>()
             .Where(m => m.FamilyId == familyId && m.Id == id && m.Role == "contributor"
-                && m.RemovalId == null && m.GoogleSubject == null && m.DescopeSubject == null)
+                && m.RemovalId == null && m.DescopeSubject == null)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(m => m.InvitationCancelled, false)
                 .SetProperty(m => m.InviteHash, Invitation.Hash(secret))

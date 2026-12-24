@@ -30,6 +30,8 @@ internal static class CookbookApi
             {
                 if (context.JsonTypeInfo.Type == typeof(Member))
                     schema.Required?.Add("canReview");
+                if (context.JsonTypeInfo.Type == typeof(SessionResponse))
+                    schema.Required?.Add("googleEnabled");
                 if (context.JsonPropertyInfo?.AttributeProvider?.GetCustomAttributes(typeof(AllowedValuesAttribute), true)
                     .SingleOrDefault() is AllowedValuesAttribute allowed)
                     schema.Enum = allowed.Values.Select(value => (JsonNode)JsonValue.Create((string)value!)!).ToList();

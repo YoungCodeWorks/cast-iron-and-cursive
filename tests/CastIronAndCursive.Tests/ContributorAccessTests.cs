@@ -21,10 +21,10 @@ public partial class AppHostTests
         var ownerId = profile.GetProperty("id").GetGuid();
         await using var db = fixture.OpenCookbook();
         var other = new FamilyRow { Id = Guid.NewGuid(), Name = "Other family" };
-        var manager = new MemberRow { FamilyId = family, Name = "Manager", Role = "organizer", GoogleSubject = "manager" };
+        var manager = new MemberRow { FamilyId = family, Name = "Manager", Role = "organizer", DescopeIssuer = fixture.Provider, DescopeSubject = "manager" };
         db.AddRange(other, manager, new MemberRow
         {
-            FamilyId = other.Id, Name = "Visitor", Role = "owner", GoogleSubject = "visitor"
+            FamilyId = other.Id, Name = "Visitor", Role = "owner", DescopeIssuer = fixture.Provider, DescopeSubject = "visitor"
         });
         await db.SaveChangesAsync();
         using var organizer = fixture.Session();
@@ -95,7 +95,7 @@ public partial class AppHostTests
         var pending = await Invite(owner, "Pending at backup");
         var pendingId = pending.GetProperty("memberId").GetGuid();
         using var linked = await Contributor(owner, "Linked at backup");
-        await fixture.Login(linked, "prior-account");
+        await fixture.LinkEmail(linked, "prior-account");
         var linkedId = (await Read(await linked.GetAsync("/api/me"))).GetProperty("member").GetProperty("id").GetGuid();
         await using var db = fixture.OpenCookbook();
         var snapshot = await db.Set<MemberRow>().AsNoTracking()
@@ -139,7 +139,7 @@ public partial class AppHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RemovalEndsDeviceAccessAndPendingGoogleCallbacksButKeepsWork(bool linked)
+    public async Task RemovalEndsDeviceAccessAndPendingDescopeCallbacksButKeepsWork(bool linked)
     {
         using var owner = fixture.Session();
         await fixture.Login(owner);
@@ -151,7 +151,7 @@ public partial class AppHostTests
         using var laptop = fixture.Session();
         if (linked)
         {
-            await fixture.Login(phone, subject);
+            await fixture.LinkEmail(phone, subject);
             await fixture.Login(laptop, subject);
         }
         else
@@ -177,7 +177,7 @@ public partial class AppHostTests
         var memberPath = $"/api/members/{id}";
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(memberPath + "/access")).StatusCode);
         using var finish = await (linked ? returning : phone).GetAsync(callback);
-        Assert.Equal("/?auth=failed", finish.Headers.Location?.OriginalString);
+        Assert.Equal("/?auth=email-failed", finish.Headers.Location?.OriginalString);
         await fixture.Login(returning, subject, allowed: false);
         foreach (var device in new[] { phone, laptop })
         {

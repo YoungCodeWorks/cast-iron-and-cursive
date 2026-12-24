@@ -82,13 +82,9 @@ test('choose a cookbook, invite a relative and return to a private draft on desk
       await page.route('**/*', route =>
         [new URL(origin).origin, provider].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort())
     }
-    await organizer.route('**/auth/descope', async route => {
-      const challenge = await route.fetch({ maxRedirects: 0 })
-      const authorize = new URL(challenge.headers().location)
-      expect(authorize.origin).toBe(provider)
-      authorize.searchParams.set('identity', 'sam')
-      await route.fulfill({ status: challenge.status(), headers: { location: authorize.href } })
-    })
+    await organizer.context().addCookies([{
+      url: provider + '/authorize', name: 'test-identity', value: 'sam', sameSite: 'Lax',
+    }])
     await organizer.goto(origin)
     await expect(link(organizer, 'Sign in with email')).toBeVisible()
     await expect(organizer.getByRole('button', { name: /Enter as (organizer|contributor)/ })).toHaveCount(0)

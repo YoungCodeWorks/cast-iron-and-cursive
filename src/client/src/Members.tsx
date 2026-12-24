@@ -106,7 +106,7 @@ export function Members({ preview }: { preview: boolean }) {
             <div>
               <strong>{member.name}</strong>
               <small>{member.role}{member.access && ' · ' + member.access}
-                {member.emailLinked ? ' · email linked' : member.linked && (preview ? ' · sample profile' : ' · Google linked')}
+                {member.emailLinked ? ' · email linked' : preview && member.linked && ' · sample profile'}
               </small>
             </div>
             {member.role === 'contributor' && !(preview && member.linked && !member.emailLinked) &&
@@ -132,7 +132,7 @@ export function Members({ preview }: { preview: boolean }) {
               I confirmed their identity through a trusted private channel.
             </label>
           </> : <>
-            <p>This signs them out on every device and cancels any invitation. They can’t sign back in with {selected.emailLinked ? 'email' : 'Google'}.</p>
+            <p>This signs them out on every device and cancels any invitation. They’ll need a new invitation to return.</p>
             <p>Their recipes, photos, drafts and credits stay in the cookbook. To undo this, verify their identity and invite them back.</p>
           </>}
           <div className="actions">

@@ -1,13 +1,13 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using CastIronAndCursive.Database;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Xunit;
 
 // Project-based Aspire hosts share build outputs. CI can run the published hosts concurrently.
@@ -15,7 +15,7 @@ using Xunit;
 
 public sealed class CookbookFixture : IAsyncLifetime
 {
-    private WebApplication? google;
+    private WebApplication? provider;
     private DistributedApplication? app;
     private string cookbook = null!;
     public Uri Web => app!.GetEndpoint("web", "http");
@@ -24,24 +24,26 @@ public sealed class CookbookFixture : IAsyncLifetime
     public string EmptyDatabase { get; private set; } = null!;
     public string MigrationBundle { get; private set; } = null!;
     public string ScriptDatabase { get; private set; } = null!;
-    public string Provider => google!.Urls.Single();
+    public string Provider => provider!.Urls.Single();
 
     public async Task InitializeAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         var token = timeout.Token;
-        google = await StartIdentityProvider(token);
+        provider = await EmailProvider.StartAsync(token, "owner");
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Program>(token);
         MigrationBundle = builder.Resources.OfType<ExecutableResource>().Single(r => r.Name == "migrations").Command;
         builder.CreateResourceBuilder(builder.Resources.OfType<PostgresServerResource>().Single())
             .AddDatabase("scripts");
         foreach (var resource in builder.Resources.OfType<IResourceWithEnvironment>().Where(r => r.Name is "api" or "migrations"))
             builder.CreateResourceBuilder(resource)
-                .WithEnvironment("Authentication__Google__ClientId", "synthetic-client")
-                .WithEnvironment("Authentication__Google__ClientSecret", "synthetic-secret")
-                .WithEnvironment("Authentication__Google__TestOrigin", Provider)
-                .WithEnvironment("Authentication__Google__PublicOrigin", "")
+                .WithEnvironment("Authentication__Descope__Enabled", "true")
+                .WithEnvironment("Authentication__Descope__Issuer", Provider)
+                .WithEnvironment("Authentication__Descope__ClientId", "test-app")
+                .WithEnvironment("Authentication__Descope__ClientSecret", "test-secret")
+                .WithEnvironment("Authentication__Descope__PublicOrigin", "")
                 .WithEnvironment("Family__OwnerEmail", "owner@example.test")
+                .WithEnvironment("Family__OwnerName", "  Sam Baker  ")
                 .WithEnvironment("Family__Name", "The Orchard Table");
 
         app = await builder.BuildAsync(token);
@@ -75,7 +77,7 @@ public sealed class CookbookFixture : IAsyncLifetime
 
     public async Task<Uri> BeginLogin(HttpClient client, string subject)
     {
-        using var challenge = await client.GetAsync("/auth/google");
+        using var challenge = await client.GetAsync("/auth/descope");
         var redirect = challenge.Headers.Location!;
         Assert.Equal(Provider, redirect.GetLeftPart(UriPartial.Authority));
         using var consent = await client.GetAsync(QueryHelpers.AddQueryString(redirect.AbsoluteUri, "identity", subject));
@@ -87,47 +89,22 @@ public sealed class CookbookFixture : IAsyncLifetime
     public async Task Login(HttpClient client, string subject = "owner", bool allowed = true)
     {
         using var finish = await client.GetAsync(await BeginLogin(client, subject));
-        Assert.Equal(allowed ? "/" : "/?auth=failed", finish.Headers.Location?.OriginalString);
+        Assert.Equal(allowed ? "/" : "/?auth=email-failed", finish.Headers.Location?.OriginalString);
     }
 
-    private static async Task<WebApplication> StartIdentityProvider(CancellationToken token)
+    public async Task LinkEmail(HttpClient client, string subject, bool conflict = false)
     {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Logging.ClearProviders();
-        var stub = builder.Build();
-        stub.MapGet("/authorize", (HttpRequest request) =>
-        {
-            var callback = new Uri(request.Query["redirect_uri"].ToString());
-            if (!callback.IsLoopback || callback.AbsolutePath != "/signin-google")
-                return Results.BadRequest();
-            var subject = request.Query["identity"].FirstOrDefault() ?? "owner";
-            return Results.Redirect(QueryHelpers.AddQueryString(callback.AbsoluteUri,
-                new Dictionary<string, string?> { ["code"] = subject, ["state"] = request.Query["state"] }));
-        });
-        stub.MapPost("/token", async (HttpRequest request) =>
-        {
-            var form = await request.ReadFormAsync();
-            return Results.Json(new { access_token = form["code"].ToString(), token_type = "Bearer" });
-        });
-        stub.MapGet("/userinfo", (HttpRequest request) =>
-        {
-            var id = request.Headers.Authorization.ToString()["Bearer ".Length..];
-            return Results.Json(new
-            {
-                sub = id,
-                email = (id == "unverified" ? "owner" : id) + "@example.test",
-                email_verified = id != "unverified",
-                name = "Test " + id
-            });
-        });
-        await stub.StartAsync(token);
-        return stub;
+        await Login(client, subject);
+        var session = await client.GetFromJsonAsync<JsonElement>("/api/me");
+        Assert.False(session.GetProperty("member").GetProperty("linked").GetBoolean());
+        var id = session.GetProperty("pendingEmail").GetProperty("id").GetGuid();
+        using var response = await client.PostAsJsonAsync("/api/me/email", new { id });
+        Assert.Equal(conflict ? HttpStatusCode.Conflict : HttpStatusCode.NoContent, response.StatusCode);
     }
 
     public async Task DisposeAsync()
     {
         if (app is not null) await app.DisposeAsync();
-        if (google is not null) await google.DisposeAsync();
+        if (provider is not null) await provider.DisposeAsync();
     }
 }

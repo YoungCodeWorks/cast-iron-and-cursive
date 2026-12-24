@@ -6,25 +6,12 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/auth/google": {
-      "get": {
-        "tags": [
-          "Family"
-        ],
-        "operationId": "BeginGoogleSignIn",
-        "responses": {
-          "302": {
-            "description": "Found"
-          }
-        }
-      }
-    },
     "/auth/descope": {
       "get": {
         "tags": [
           "Family"
         ],
-        "summary": "Start hosted sign-in or email verification for a local preview guest.",
+        "summary": "Start hosted sign-in or email verification for an invited contributor.",
         "operationId": "BeginDescopeSignIn",
         "responses": {
           "302": {
@@ -90,7 +77,7 @@
         "tags": [
           "Family"
         ],
-        "summary": "Connect the verified identity to the current preview guest.",
+        "summary": "Connect the verified identity to the current invited contributor.",
         "operationId": "ConfirmPreviewEmail",
         "parameters": [
           {
@@ -156,7 +143,7 @@
         "tags": [
           "Family"
         ],
-        "summary": "Discard pending email verification in the local preview.",
+        "summary": "Discard pending email verification for this browser.",
         "operationId": "CancelPreviewEmail",
         "parameters": [
           {
@@ -1840,8 +1827,8 @@
         "required": [
           "member",
           "familyName",
-          "googleEnabled",
-          "preview"
+          "preview",
+          "googleEnabled"
         ],
         "type": "object",
         "properties": {
@@ -1860,9 +1847,6 @@
               "null",
               "string"
             ]
-          },
-          "googleEnabled": {
-            "type": "boolean"
           },
           "preview": {
             "type": "boolean"
@@ -1889,6 +1873,9 @@
             "items": {
               "$ref": "#/components/schemas/CookbookMembership"
             }
+          },
+          "googleEnabled": {
+            "type": "boolean"
           }
         }
       },

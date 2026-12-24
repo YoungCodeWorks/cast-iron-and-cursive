@@ -31,7 +31,6 @@ internal static class ContributorAccess
             .Where(m => m.RemovalId == null)
             .ExecuteUpdateAsync(update => update
                 .SetProperty(m => m.RemovalId, Guid.NewGuid())
-                .SetProperty(m => m.GoogleSubject, (string?)null)
                 .SetProperty(m => m.DescopeIssuer, (string?)null)
                 .SetProperty(m => m.DescopeSubject, (string?)null)
                 .SetProperty(m => m.SessionVersion, Guid.NewGuid())
