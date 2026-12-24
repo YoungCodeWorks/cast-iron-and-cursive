@@ -61,7 +61,6 @@ jobs:
     environment: railway-plan
     outputs:
       digest: ${{ steps.preview.outputs.digest }}
-      artifact: ${{ steps.save.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -80,7 +79,6 @@ jobs:
         id: preview
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
-          PLAN_CERT: ${{ vars.RAILWAY_PLAN_CERT }}
         run: |
           plan="$RUNNER_TEMP/plan.json"
           trap 'rm -f "$plan"' EXIT
@@ -98,29 +96,20 @@ jobs:
             echo
             jq -r 'if .destructive or any(.changeSet.changes[]; .kind | endswith(".delete"))
               then "**Destructive changes blocked**" else empty end,
-              if (.changeSet.changes | length) == 0 then "No changes." else
-                .changeSet.changes[] | "- `\(.kind)` \(.address) \(.variable // "")",
-                (select(.kind == "resource.update") | .details[]? |
-                  select(test("^(deploy[.]healthcheckTimeout|deploy[.]sleepApplication|source[.]checkSuites) [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) |
-                  "  - " + .)
-              end' "$plan"
+              (.diff | split("\n")[] | "    " + .),
+              (.changeSet.changes[] | select(.kind == "resource.update") | .details[]? |
+                select(test("^(deploy[.]healthcheckTimeout|deploy[.]sleepApplication|source[.]checkSuites) [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) |
+                "    " + .)' "$plan"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$status" == 0 ]]; then exit 0; fi
           jq -e '(.destructive == false) and all(.changeSet.changes[]; .kind | endswith(".delete") | not)' "$plan" >/dev/null
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$plan" -out "$RUNNER_TEMP/plan.cms" <(echo "$PLAN_CERT")
-          echo "digest=$(sha256sum "$plan" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - id: save
-        if: steps.preview.outputs.digest != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reviewed-plan-${{ github.run_id }}
-          path: ${{ runner.temp }}/plan.cms
-          if-no-files-found: error
-          retention-days: 1
+          digest=$(sha256sum "$plan" | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Plan SHA-256 · $digest" >> "$GITHUB_STEP_SUMMARY"
 
   apply:
     needs: plan
-    if: needs.plan.outputs.digest != '' && needs.plan.outputs.artifact != '' && github.run_attempt == '1'
+    if: needs.plan.outputs.digest != '' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Only eligible, nonempty plans compete for the production lock.
@@ -133,19 +122,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/railway
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.plan.outputs.artifact }}
-          path: ${{ runner.temp }}
-          merge-multiple: true
-      - name: Open the saved plan
+      - name: Regenerate the plan with the same Viewer and compare every byte
         env:
-          PLAN_PRIVATE_KEY: ${{ secrets.RAILWAY_PLAN_PRIVATE_KEY }}
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
           PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
-        working-directory: ${{ runner.temp }}
         run: |
-          openssl cms -decrypt -binary -inform DER -in plan.cms -inkey <(echo "$PLAN_PRIVATE_KEY") -out plan.json
-          echo "$PLAN_DIGEST  plan.json" | sha256sum --check
+          plan="$RUNNER_TEMP/plan.json"
+          railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --out "$plan" >/dev/null 2>&1
+          if ! echo "$PLAN_DIGEST  $plan" | sha256sum --check --status; then
+            echo "::error::The plan changed after review. Start a new run for fresh approval."
+            exit 1
+          fi
       - *verified
       - name: Apply the approved plan
         env:
@@ -157,6 +145,8 @@ jobs:
             jq -e '(.errors == null) and (.data.environmentStagedChanges.patch == {})' >/dev/null
           railway config apply --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
             --plan "$RUNNER_TEMP/plan.json" --yes >/dev/null 2>&1
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/plan.json"
 
   verify:
     needs: apply
