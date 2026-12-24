@@ -100,7 +100,9 @@ jobs:
               then "**Destructive changes blocked**" else empty end,
               if (.changeSet.changes | length) == 0 then "No changes." else
                 .changeSet.changes[] | "- `\(.kind)` \(.address) \(.variable // "")",
-                (.details[]? | select(test("^[a-zA-Z0-9_.]+ [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) | "  - " + .)
+                (select(.kind == "resource.update") | .details[]? |
+                  select(test("^(deploy[.]healthcheckTimeout|deploy[.]sleepApplication|source[.]checkSuites) [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) |
+                  "  - " + .)
               end' "$plan"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$status" == 0 ]]; then exit 0; fi

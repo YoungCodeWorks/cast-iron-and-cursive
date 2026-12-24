@@ -8,7 +8,7 @@ These checks need no Railway credentials. The live plan is a separate step.
 
 [Railway infrastructure](../.github/workflows/railway.yml) is **off by default**. Railway still builds the application from GitHub independently. This workflow does not authorize the public cutover or change the release gates in #31 and #34.
 
-After the app deploys, the [Railway success event](../.github/workflows/railway-deployed.yml) starts a preview on verified `main`. This keeps approval outside [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci). For a retry after a completed or failed deployment, choose **Actions → Railway infrastructure → Run workflow → main**. Revisit this trigger when #63 introduces watch paths.
+After the app deploys, the [Railway success event](../.github/workflows/railway-deployed.yml) starts a preview on verified `main`. This keeps approval outside [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci). For a retry after a completed or failed deployment, choose **Actions → Railway infrastructure → Run workflow → main**.
 
 1. Read the proposed changes in GitHub. The dashboard link opens the current Railway environment. A clean plan finishes immediately. Errors, deletes and destructive changes stop the run.
 2. Use **Review deployments → railway-infrastructure** to approve or reject the plan. GitHub alone enforces the environment rules. Rejection withholds the deployment credentials.
