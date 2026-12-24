@@ -123,6 +123,5 @@ jobs:
       - uses: ./.github/actions/railway
       - name: Require a clean follow-up plan
         env:
-          GH_TOKEN: ${{ github.token }}
           RAILWAY_VIEWER_TOKEN: ${{ secrets.RAILWAY_VIEWER_TOKEN }}
         run: node .railway/deploy.mjs verify

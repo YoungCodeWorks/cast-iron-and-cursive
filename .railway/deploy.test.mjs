@@ -95,6 +95,7 @@ test('only encrypted bytes leave planning, approval applies those exact bytes an
   }
   await f.run('apply')
   assert.equal(f.applied, original)
+  f.main = 'c'.repeat(40) // Another merge must not skip the read-only check of the applied commit.
   await assert.rejects(f.run('verify'), /Changes remain/)
   f.plan.changeSet.changes = []
   f.code = 0

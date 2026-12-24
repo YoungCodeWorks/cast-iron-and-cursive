@@ -73,7 +73,8 @@ export async function run(mode, env, tree, request = fetch, cli = railway) {
       return
     }
 
-    await checkRevision(request, env.GH_TOKEN, sha)
+    // After apply, verify the deployed revision even if another merge has advanced main.
+    if (mode === 'plan') await checkRevision(request, env.GH_TOKEN, sha)
     const etag = await preflight(request, target, env.RAILWAY_VIEWER_TOKEN, false)
     const code = cli(['plan', ...args, '--out', file, '--detailed-exit-code'],
       { RAILWAY_API_TOKEN: env.RAILWAY_VIEWER_TOKEN })
