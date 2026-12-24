@@ -12,7 +12,7 @@ The cover has no role shortcuts. The provider-free Development test fixture can 
 
 Use a separate production project and its [confidential OIDC application](https://docs.descope.com/identity-federation/applications/oidc-apps). Configure a hosted email code flow with the `openid` and `email` scopes. The signed ID token must include the subject, email and a true `email_verified` claim. Restrict approved domains to the app and register only `https://app.castironandcursive.com/auth/descope/callback` as the redirect. Disable unused sign-in methods, test users and static codes. Keep localhost registrations, test code helpers and management credentials out of production. Check [Descope's deployment guidance](https://docs.descope.com/how-to-deploy-to-production) before release.
 
-Follow the [deployment guide](deployment.md#launch-the-invite-only-beta) for the HTTPS frontend and private API. Set these values on the API only. Use the standard project issuer without the discovery suffix. The API uses the public origin for the challenge and code exchange even when the proxy connects over HTTP. A hosted, database-backed API rejects disabled or incomplete authentication configuration. The standalone cover needs no sign-in settings.
+Follow the [deployment guide](deployment.md#launch-the-invite-only-beta) for the HTTPS frontend and private API. Configure the [session key certificate](deployment.md#protect-session-keys) and these values on the API only. Use the standard project issuer without the discovery suffix. The API uses the public origin for the challenge and code exchange even when the proxy connects over HTTP. A hosted, database-backed API rejects disabled or incomplete authentication configuration. The standalone cover needs no sign-in settings.
 
 | Environment variable | Value |
 | --- | --- |
@@ -48,9 +48,15 @@ Open **Members** as the owner or an organizer. Check the name and status careful
 
 For a mistake, contact the intended contributor through a known private channel. Confirm who they are and that the profile and existing drafts really belong to them. If unsure, leave access removed. Otherwise select **Invite back**, confirm the verification and share the new single-use link directly. Only acceptance starts a new session. The contributor can then link an email again. For a guest who simply changed phones, **Replace link** gives them another way in without linking an email.
 
+## Recover device access
+
+For a lost guest device, verify the contributor privately and choose **Replace link** on the existing profile. This ends the old device’s access and preserves drafts. A linked contributor can sign in again with email. If the lost device might still be signed in, use **Remove access** in each affected family and verify the person before inviting them back. Signing out on another device or disabling a Descope account alone leaves existing cookbook sessions in place.
+
+If session keys or a private certificate are lost, block traffic and recover the matching [key ring and certificates](deployment.md#protect-session-keys) from trusted backups. If recovery is impossible or compromise is suspected, stop every replica, preserve evidence privately and have the operator establish a fresh key ring and certificate in isolation. Exclude compromised keys from future restores. [Revocations can take time to reach running replicas](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/key-management), so restart all instances before testing. Verify old cookies fail, require fresh email sign-in and replace guest links after identity checks. There is no self-service key reset or owner recovery.
+
 ### Before reopening a restored database
 
-A backup from before removal contains old permissions. Keep traffic blocked and the restored API isolated. Apply migrations and verify the owner and organizer accounts against current private records before allowing any sign-in. Discard compromised session keys. Key rotation alone cannot block old identity links or invitations.
+A backup can restore earlier permissions, valid cookies and unused invitations. Keep traffic blocked and the restored API isolated. Apply migrations and verify the owner and organizer accounts against current private records before allowing any sign-in. Reconcile removals, changed identity links and replaced or revoked invitations since the backup. Cancel superseded pending invitations and replace guest links to invalidate restored guest sessions. Key rotation alone cannot block old identity links or invitations.
 
 Use the verified owner's session to replay removals against the restored directory, using member IDs from a private record kept separately from the backup. If records are incomplete, remove access for every contributor and re-invite only after verification. Check every affected profile is removed, confirm stale links, sessions and Descope sign-ins fail with synthetic accounts and verify unrelated work is intact. Keep the site closed if you cannot reconcile privileged accounts. Never roll back to an API or schema that ignores removals.
 
@@ -58,4 +64,4 @@ Use the verified owner's session to replay removals against the restored directo
 
 Run the [integration suite](development.md#verify-a-change) with its isolated database and loopback OIDC provider. Only Development accepts an HTTP loopback issuer. Use two browser profiles to check single-use redemption, explicit linking, sign-out and return. Verify another uninvited identity sees no family data. Test actual email delivery and real phones separately.
 
-App sign-out clears the browser's cookbook cookies. Disabling a Descope account alone does not revoke an existing cookbook session. Use **Remove access** for a compromised contributor in each affected family. Before inviting real families, verify durable session keys, provider revocation, owner recovery and the [beta security review](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34).
+Before inviting real families, [rehearse recovery](development.md#rehearse-session-recovery), verify owner recovery and provider revocation, and complete the [beta security review](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34).

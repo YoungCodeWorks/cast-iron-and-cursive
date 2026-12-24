@@ -79,6 +79,15 @@ CI starts three jobs in parallel. **Images** builds both [Railway images](deploy
 
 Both .NET test runs in CI let xUnit run family and preview in parallel. Each stack has its own containers and ports and reads the same published files. Local project launches stay sequential because they share build outputs.
 
+### Rehearse session recovery
+
+Use isolated Aspire resources, synthetic family members and disposable certificates. Use [family mode](access.md#start-the-first-family) and supply a test `SessionKeys__Certificate` privately to the API. Development without a certificate uses the framework default key store. Preview uses the separate `CastIronAndCursive.Preview` application name and skips database key storage. Keep cookies, invitation links, key XML and private keys out of test output and CI artifacts.
+
+1. Save distinct drafts as an invited guest and an email-linked contributor. Replace the API while retaining PostgreSQL and the [session key settings](deployment.md#protect-session-keys). Both original browsers should reopen their own drafts without signing in.
+2. In the isolated fixture, activate a new Data Protection key and repeat with both existing and newly issued cookies. Rehearse certificate rotation separately. Verify that a fresh replica reads both generations.
+3. Take an isolated backup. Replace the guest link, revoke a pending invitation and remove the linked contributor. Confirm the old cookies and links fail after restart, the replacement opens the same guest draft and an unrelated member keeps access.
+4. Restore the earlier backup with traffic blocked. Follow the [access reconciliation procedure](access.md#before-reopening-a-restored-database) and repeat the denial checks before reopening. Rehearse key loss separately and verify that fresh sign-in or a replacement invitation restores only authorized access.
+
 ## Project layout
 
 | Path | Responsibility |

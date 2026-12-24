@@ -18,6 +18,7 @@ if (export)
     builder.Services.AddDbContext<DbContext, CookbookDbContext>(options => options.UseNpgsql());
 else if (hasDatabase)
 {
+    builder.AddFamilySessionKeys<CookbookDbContext>(preview);
     builder.AddNpgsqlDataSource(preview ? "preview" : "cookbook");
     builder.Services.AddDbContext<DbContext, CookbookDbContext>((services, options) =>
         options.UseNpgsql(services.GetRequiredService<NpgsqlDataSource>()));

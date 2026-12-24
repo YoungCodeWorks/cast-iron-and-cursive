@@ -24,6 +24,10 @@ Check that **Create new link** stays disabled until the organizer confirms priva
 
 The direct API checks cover two devices with a copied guest cookie and two independent Descope sign-ins, access to both photo sizes, a callback in flight, other relatives, retained drafts and published credits. They simulate restoring pre-removal member rows and reapplying the private removal record before allowing access. A full hosted backup restore still requires the operator rehearsal in [family access](../../../../docs/access.md#before-reopening-a-restored-database).
 
+## Session continuity
+
+Run `dotnet test CastIronAndCursive.slnx --filter FullyQualifiedName~KeyRotationPreservesDraftAccess`. The Aspire fixture supplies disposable certificates to the API. A second instance reads the old key and writes a new one under the incoming certificate. After the API restarts, the original guest and email-linked contributor should each see their own draft. After guest link replacement and contributor removal, both old sessions must stay blocked through a second restart. The replacement session should reopen the original guest draft. The fixture disposes of the test resources. Keep the certificates, cookies and key XML private. See [session recovery](../../../../docs/development.md#rehearse-session-recovery) for the isolated restore rehearsal.
+
 ## Gotchas
 
 The browser tests run through the .NET fixture and require both browser engines. A standalone cover has no family session. A mobile browser emulation does not verify real device behavior. Test credentials cannot establish live Descope email delivery or callback configuration. Keep screenshots away from open invitation links.
