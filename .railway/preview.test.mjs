@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+function plan(changes = []) {
+  return { kind: 'railway.config.plan', environmentId: 'test', destructive: false, changeSet: { changes } }
+}
+
+function run(t, data, status = 2) {
+  const dir = mkdtempSync(join(tmpdir(), 'railway-summary-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const summary = join(dir, 'summary')
+  const output = join(dir, 'output')
+  writeFileSync(summary, '')
+  writeFileSync(output, '')
+  const input = typeof data === 'string' ? data : JSON.stringify(data) + '\n'
+  const result = spawnSync(process.execPath, ['preview.mjs', String(status)], {
+    cwd: import.meta.dirname, input, encoding: 'utf8',
+    env: { ...process.env, RAILWAY_ENVIRONMENT_ID: 'test', GITHUB_SHA: 'abc123',
+      GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output },
+  })
+  assert.ifError(result.error)
+  const markdown = readFileSync(summary, 'utf8')
+  const outputs = readFileSync(output, 'utf8')
+  assert.doesNotMatch(markdown + outputs + result.stderr + result.stdout, /PRIVATE|654321|<script>|injected/)
+  return { markdown, outputs, status: result.status, input }
+}
+
+test('clean production needs no deployment or approval', t => {
+  const result = run(t, plan(), 0)
+  assert.equal(result.status, 0)
+  assert.match(result.markdown, /0 additions · 0 modifications · 0 deletions/)
+  assert.match(result.markdown, /No deployment required/)
+  assert.doesNotMatch(result.markdown, /Review deployments|Before/)
+  assert.equal(result.outputs, '')
+})
+
+test('each setting has its own row and only the exact file digest passes to approval', t => {
+  const result = run(t, plan([
+    { kind: 'resource.create', address: 'database.example', resource: { type: 'database', engine: 'postgres' } },
+    { kind: 'resource.update', address: 'service.frontend', field: 'deploy', details: [
+      'deploy.healthcheckTimeout (60 → 65)', 'regions.ams (1 → 2)', 'deploy.sleepApplication (true → null)',
+      'deploy.healthcheckPath ("/health" → "/PRIVATE")',
+    ] },
+  ]))
+  assert.equal(result.status, 0)
+  assert.match(result.markdown, /1 addition · 4 modifications · 0 deletions/)
+  assert.ok(result.markdown.includes('| Add | `database.example` | Absent | PostgreSQL |'))
+  assert.ok(result.markdown.includes('| Modify | `service.frontend` · `deploy.healthcheckTimeout` | 60 s | 65 s |'))
+  assert.ok(result.markdown.includes('| 1 | 2 |'))
+  assert.ok(result.markdown.includes('| On | Unset |'))
+  assert.ok(result.markdown.includes('| `/health` | Hidden |'))
+  const digest = createHash('sha256').update(result.input).digest('hex')
+  assert.equal(result.outputs, `digest=${digest}\n`)
+  assert.ok(result.markdown.includes(digest))
+})
+
+test('database source and bucket region show up alongside the new resources', t => {
+  const result = run(t, plan([
+    { kind: 'resource.create', address: 'database.example', resource: { type: 'database', engine: 'postgres' } },
+    { kind: 'resource.update', address: 'database.example', field: 'source', before: null,
+      after: { image: 'ghcr.io/railwayapp-templates/postgres-ssl:18' } },
+    { kind: 'resource.create', address: 'bucket.cards', resource: { type: 'bucket', config: { region: 'ams' } } },
+  ]))
+  assert.match(result.markdown, /3 additions · 0 modifications · 0 deletions/)
+  assert.ok(result.markdown.includes('`source` | Unset | PostgreSQL 18 (SSL)'))
+  assert.ok(result.markdown.includes('`bucket.cards` | Absent | Bucket (ams)'))
+})
+
+test('raw plans, variable values, commands and Markdown never reach the summary or logs', t => {
+  const data = plan([
+    { kind: 'variable.set', address: 'service.frontend', variable: 'EXAMPLE', after: { value: 'PRIVATE' } },
+    { kind: 'variable.set', address: 'service.frontend', variable: 'SECOND',
+      before: { value: 'PRIVATE' }, details: ['source.branch ("PRIVATE" → "PRIVATE")'] },
+    { kind: 'resource.update', address: 'service.frontend', field: 'deploy',
+      details: ['deploy.startCommand (123456 → 654321)', 'PRIVATE', 'deploy.healthcheckPath ("<script>" → "PRIVATE|x")'] },
+    { kind: 'resource.update', address: 'x|injected', field: 'x\n<script>', summary: 'PRIVATE' },
+  ])
+  data.diff = 'PRIVATE'
+  const result = run(t, data)
+  assert.equal(result.status, 0)
+  assert.ok(result.markdown.includes('`EXAMPLE` | Unset | Hidden'))
+  assert.ok(result.markdown.includes('`SECOND` | Hidden | Hidden'))
+  assert.ok(result.markdown.includes('`deploy.startCommand` | Hidden | Hidden'))
+})
+
+test('a deletion or destructive flag displays the block without emitting a digest', t => {
+  for (const data of [plan([{ kind: 'resource.delete', address: 'service.frontend' }]),
+    { ...plan([{ kind: 'resource.update', address: 'service.frontend' }]), destructive: true }]) {
+    const result = run(t, data)
+    assert.equal(result.status, 1)
+    assert.match(result.markdown, /Blocked/)
+    assert.equal(result.outputs, '')
+    if (!data.destructive) assert.match(result.markdown, /1 deletion\*\*[\s\S]*Present \| Absent/)
+  }
+})
+
+test('unreadable, mismatched and oversized plans cannot prompt approval', t => {
+  const data = plan([{ kind: 'resource.create', address: 'service.example' }])
+  for (const [input, status] of [['broken PRIVATE', 2], [plan(), 2], [data, 0], [data, 1],
+    [{ ...data, environmentId: 'other' }, 2], [{ ...data, kind: 'other' }, 2],
+    [plan(Array(30000).fill(data.changeSet.changes[0])), 2]]) {
+    const result = run(t, input, status)
+    assert.equal(result.status, 1)
+    assert.equal(result.outputs + result.markdown, '')
+  }
+})

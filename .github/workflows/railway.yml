@@ -90,32 +90,16 @@ jobs:
           status=0
           railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
             --out "$plan" --detailed-exit-code >/dev/null 2>&1 || status=$?
-          # Usage errors can also exit 2. Require a usable saved plan before asking for approval.
-          [[ "$status" == 0 || "$status" == 2 ]] && test -s "$plan" || exit 1
-          jq -e --arg env "$RAILWAY_ENVIRONMENT_ID" --argjson status "$status" '
-            .environmentId == $env and .kind == "railway.config.plan" and
-            (.changeSet.changes | type == "array" and ((length > 0) == ($status == 2)))' "$plan" >/dev/null
-          {
-            echo "### Railway production · $GITHUB_SHA"
-            echo "[View current production settings in Railway](https://railway.com/project/$RAILWAY_PROJECT_ID?environmentId=$RAILWAY_ENVIRONMENT_ID)"
-            echo
-            jq -r 'if .destructive or any(.changeSet.changes[]; .kind | endswith(".delete"))
-              then "**Destructive changes blocked**" else empty end,
-              (.diff | split("\n")[] | "    " + .),
-              (.changeSet.changes[] | select(.kind == "resource.update") | .details[]? |
-                select(test("^(deploy[.]healthcheckTimeout|deploy[.]sleepApplication|source[.]checkSuites) [(](true|false|[0-9]+) → (true|false|[0-9]+)[)]$")) |
-                "    " + .)' "$plan"
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$status" == 0 ]]; then exit 0; fi
-          jq -e '(.destructive == false) and all(.changeSet.changes[]; .kind | endswith(".delete") | not)' "$plan" >/dev/null
-          digest=$(sha256sum "$plan" | cut -d' ' -f1)
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "Plan SHA-256 · $digest" >> "$GITHUB_STEP_SUMMARY"
+          test -s "$plan" || exit 1
+          node .railway/preview.mjs "$status" < "$plan"
 
   approve:
+    name: Review production changes in Summary
     needs: plan
     if: needs.plan.outputs.digest != '' && github.run_attempt == '1'
-    environment: railway-infrastructure
+    environment:
+      name: railway-infrastructure
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     permissions: {}
     runs-on: ubuntu-24.04
     steps:
