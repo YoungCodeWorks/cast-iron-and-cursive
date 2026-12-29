@@ -5,6 +5,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { createRailwayContext, project } from 'railway/iac'
+import configure from './railway.ts'
 
 function plan(changes = []) {
   return { kind: 'railway.config.plan', environmentId: 'test', destructive: false, changeSet: { changes } }
@@ -118,6 +120,31 @@ test('the private photo bucket is the only addition in its approval preview', t 
   assert.match(result.outputs, /^digest=/)
   assert.ok(result.markdown.includes('1 addition · 0 modifications · 0 deletions'))
   assert.ok(result.markdown.includes('| Add | `bucket.photos` | Absent | Private bucket (Virginia, US · iad) |'))
+})
+
+test('the API plan shows the approved bundle and image paths while hiding arbitrary commands and variables', async t => {
+  const { resources } = await configure(createRailwayContext({ environment: 'production' }), project)
+  const api = resources.find(resource => resource.address === 'service.api')
+  const frontend = resources.find(resource => resource.address === 'service.frontend')
+  api.variables.SessionKeys__Certificate = { type: 'literal', value: 'PRIVATE' }
+  const data = plan([
+    { kind: 'resource.create', address: api.address, resource: api },
+    { kind: 'resource.update', address: frontend.address, field: 'build',
+      details: [`build.watchPatterns (null → ${JSON.stringify(frontend.build.watchPatterns)})`] },
+  ])
+  const { markdown } = run(t, data)
+  assert.match(markdown, /1 addition · 1 modification · 0 deletions/)
+  assert.match(markdown, /Private API .*no source/)
+  assert.match(markdown, /Pre-deploy `\/app\/efbundle` · 300 s/)
+  assert.match(markdown, /Readiness `\/health` · 60 s/)
+  for (const path of [...frontend.build.watchPatterns, ...api.build.watchPatterns]) {
+    assert.ok(markdown.includes('`' + path + '`'))
+  }
+  api.deploy.preDeployCommand.push('PRIVATE')
+  api.build.watchPatterns.push('/PRIVATE')
+  assert.match(run(t, data).markdown, /Pre-deploy Hidden/)
+  api.networking = { customDomains: { 'example.test': {} } }
+  assert.doesNotMatch(run(t, data).markdown, /Private API/)
 })
 
 test('raw plans, variable values, commands and Markdown never reach the summary or logs', t => {

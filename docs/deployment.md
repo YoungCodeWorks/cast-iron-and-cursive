@@ -4,7 +4,7 @@ These instructions are for authorized deployments of Cast Iron & Cursive. See th
 
 ## Review Railway infrastructure
 
-[`.railway/railway.ts`](../.railway/railway.ts) declares the public `frontend`, private `cookbook` PostgreSQL service and private `photos` bucket in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
+[`.railway/railway.ts`](../.railway/railway.ts) declares the public `frontend`, private `api`, private `cookbook` PostgreSQL service and private `photos` bucket in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
 
 For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). One Railway project token powers preview, apply and verification. Keep the workflow disabled until GitHub approval and rejection have been tested.
 
@@ -37,7 +37,7 @@ The first [database plan](https://github.com/YoungCodeWorks/cast-iron-and-cursiv
 
 After approval, check that the follow-up plan is clean, the frontend is healthy only in Virginia and the beta notice still works. Keep the future API and photo bucket in Virginia too. Check that Railway reports a healthy database with the volume mounted at `/var/lib/postgresql/data`. Verify the [template's `PGDATA`](https://github.com/railwayapp-templates/postgres/blob/main/README.md) points inside that mount before writing data. Verify there is no public database route or TCP proxy. Record the actual major version, region, capacity and [usage](https://docs.railway.com/pricing) for [#24](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/24). If provisioning fails, inspect the service and volume before retrying. Keep the volume intact.
 
-When [#63](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) creates the private API, set this **API-only** Npgsql value with Railway references. Keep the resolved value out of logs and the frontend.
+The [private API](#stage-the-private-api) declaration supplies this **API-only** Npgsql value with Railway references. Keep the resolved value out of logs and the frontend.
 
 ```dotenv
 ConnectionStrings__cookbook=Host=${{cookbook.RAILWAY_PRIVATE_DOMAIN}};Port=${{cookbook.PGPORT}};Database=${{cookbook.PGDATABASE}};Username=${{cookbook.PGUSER}};Password=${{cookbook.PGPASSWORD}};SSL Mode=Require
@@ -71,6 +71,12 @@ Only the public landing page is exempt from the [security review for automatic d
 4. Verify [Wait for CI](https://docs.railway.com/deployments/github-autodeploys) in the frontend service’s **Settings → Source**. If it is off, review the plan for `checkSuites: true`, apply the approved correction and verify the setting again. On subsequent pushes to `main`, confirm Railway waits for GitHub Actions before building the [frontend Dockerfile](../release/frontend/Dockerfile). The application build checks need no Railway credentials.
 5. Attach a generated Railway hostname or `castironandcursive.com` to the frontend. Check that `/` and `/index.html` show “Internal beta by invitation only”, `/health` returns 200 and `/client-config`, `/api/me`, `/auth/descope` and `/auth/descope/callback` return 404.
 
+## Stage the private API
+
+The first [#63](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) plan should add only `service.api` and change `service.frontend` watch paths. Review it through [GitHub approval](../.railway/README.md#approve-infrastructure-in-github). Expect one serverless API replica in Virginia, no source, no public domain or TCP proxy, and no change to the database or bucket. Review the running cost of the extra replica and possible database wake-ups with [#24](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/24) before the first release.
+
+After approval verify the follow-up plan is clean, the API has no deployment, and the [beta notice](#deploy-the-public-beta-notice) still rejects app routes. Leave `ApiOrigin` unset. The declaration sets the database and photo references, Descope enablement and public origin. Check reference targets without printing their values. Supply the [session certificate](#protect-session-keys), [Descope settings and initial owner](access.md#configure-descope-for-the-hosted-beta) privately. A `preserve()` entry does not provision a value. Coordinate the certificate variable names with [#60](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/60) before switching to the two-slot workflow.
+
 ## Build directly on Railway
 
 For the full cookbook, keep automatic deployments disabled until MVP and security sign-off under [#34](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34). If the public notice is already live, disable its automatic deployments before connecting the API unless sign-off is complete.
@@ -88,9 +94,22 @@ Both images listen on Railway’s `PORT`, use `/health` for readiness and run as
 
 **One-time Descope cutover.** Start the beta with a fresh database. Before running the bundle against an existing database, stop the old API, take a backup and check the [identity migration limits](access.md#start-the-first-family). The migration drops a column the old API reads. Keep the cookbook offline while deploying the Descope API first and the frontend second. If you need to revert, restore the matching database backup and application versions together. Follow the [recovery checks](access.md#before-reopening-a-restored-database) before reopening access.
 
-Once Railway has provisioned [PostgreSQL](#provision-private-postgresql) and the [photo bucket](#provision-private-photo-storage), plan the [private API](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) in the same TypeScript file. Reuse the frontend. Define each service’s `build.watchPatterns` from its Dockerfile inputs, including shared files in both lists. Keep the first backend deployment manual.
+### First manual release
 
-Configure [both hosts](#configure-both-hosts) and [Descope sign-in](access.md) before attaching the app hostname. After sign-off, connect both services to `main` with **Wait for CI** enabled. For subsequent releases, keep schema and API changes compatible with the previous release so the services can deploy in either order. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
+1. Complete [staging](#stage-the-private-api) and the [database checks](#provision-private-postgresql) first. Verify the release includes every required setting and the **Images** job passed for the chosen commit. Keep the API disconnected from GitHub. Use a fresh checkout of that exact SHA with no local files or credentials. From its root, use [Railway CLI](https://docs.railway.com/cli/up) with the production project ID and verified SHA.
+
+   ```sh
+   test "$(git rev-parse HEAD)" = "$VERIFIED_SHA" && test -z "$(git status --porcelain)" &&
+     railway up --project "${RAILWAY_PROJECT_ID:?}" --environment production --service api --message "api $VERIFIED_SHA"
+   ```
+
+2. Confirm the pre-deploy container runs only `/app/efbundle` from that image against private PostgreSQL. Railway waits for exit 0 before starting the API. The 300-second limit bounds lock waits. A timeout or nonzero exit stops the release. Check the migration history and database state before retrying the same revision. A repeat skips completed migrations. Keep production migrations out of API startup and GitHub runners.
+3. Check `/alive` and `/health` over the private network on the assigned port. Verify a database-backed operation, such as looking up a nonexistent synthetic 43-character invitation with `POST /api/accept` and the [write header](development.md#work-on-the-api). Expect the invalid invitation response (400). A signed-out session alone does not exercise the schema.
+4. Before connecting [both hosts](#configure-both-hosts), disable the notice-only GitHub trigger and update the declaration and offline checks together. Keep the API private. At the [hostname cutover](#launch-the-invite-only-beta), verify sign-in and invitation acceptance with synthetic accounts. Save a draft with a photo, replace the API and reopen both with the same session. Verify revoked access stays blocked. Record redacted results and the SHA in [#14](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/14).
+
+**Recovery.** The previous API can still be serving traffic during pre-deploy. Use backward-compatible migrations and defer destructive changes until the previous release is retired. Rolling back the image leaves applied migrations in place. If the schema is incompatible, block traffic and writes, restore the matching pre-release database and photo backup, restore compatible app versions and certificates, and [reconcile access](access.md#before-reopening-a-restored-database) before reopening.
+
+After [#31](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/31) and [#34](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/34) sign-off, connect both services to `main` with **Wait for CI** enabled. Verify [watch paths](https://docs.railway.com/deployments/monorepo#watch-paths) against deployment history. Client changes should build only the frontend, API or migration changes only the API, shared inputs both and docs alone neither.
 
 ## Publish outside Docker
 
@@ -107,7 +126,7 @@ dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 1. Configure [Descope and the initial owner](access.md#configure-descope-for-the-hosted-beta), [session keys](#protect-session-keys) and `ConnectionStrings__cookbook` on the backend. Apply the [migration bundle](development.md#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api` and `/auth` to the API and keeps the browser on one origin. Use the [public frontend origin for Descope](access.md).
 3. Bind each service to its assigned port using `ASPNETCORE_HTTP_PORTS`. Check `/health` and `/alive` on each service. API readiness includes the configured database. Check `/api/me` through the frontend to verify the proxy connection. For the two-domain beta, run this check on the app hostname.
-4. Add the [private photo bucket](#provision-private-photo-storage) references to the **API only**. The references resolve to the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
+4. Verify the [private photo bucket](#provision-private-photo-storage) references on the **API only**. The references resolve to the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
 
 ```dotenv
 Photos__Endpoint=${{photos.ENDPOINT}}

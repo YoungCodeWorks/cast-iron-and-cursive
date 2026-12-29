@@ -160,7 +160,7 @@ jobs:
       - name: Verify the Railway images
         run: |
           docker build -t cookbook-api -f release/api/Dockerfile .
-          docker run --rm --network none cookbook-api /app/efbundle --help
+          bash scripts/verify-api-image.sh
           docker build -t cookbook-frontend -f release/frontend/Dockerfile .
           for image in cookbook-api cookbook-frontend; do
             port=$((10000 + RANDOM))

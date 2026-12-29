@@ -9,10 +9,20 @@ function identifier(value) {
 
 function settingValue(field, value) {
   if (value === 'null' || value === 'unset') return 'Unset'
+  if (field === 'build.watchPatterns') {
+    const paths = JSON.parse(value)
+    if (Array.isArray(paths) && paths.length && paths.every(path => typeof path === 'string' && (
+      /^\/src\/(client|CastIronAndCursive\.(Web|Frontend|Family|Recipes|Database|ServiceDefaults))\/\*\*$/.test(path) ||
+      /^\/release\/(frontend|api)\/Dockerfile$/.test(path) ||
+      ['/Directory.Build.props', '/global.json', '/.dockerignore', '/dotnet-tools.json'].includes(path)
+    ))) return paths.map(path => '`' + path + '`').join('<br>')
+    return 'Hidden'
+  }
+  if (field === 'deploy.preDeployCommand' && value === '["/app/efbundle"]') return '`/app/efbundle`'
   if (field === 'volume.region' && value === '"ams"') return 'Amsterdam'
   if (field === 'volume.region' && value === '"iad"') return 'Virginia, US'
-  if (/^(deploy\.healthcheckTimeout|regions\.[\w-]+)$/.test(field) && /^\d+$/.test(value)) {
-    return field === 'deploy.healthcheckTimeout' ? value + ' s' : value
+  if (/^(deploy\.(healthcheckTimeout|preDeployTimeoutSeconds)|regions\.[\w-]+)$/.test(field) && /^\d+$/.test(value)) {
+    return field.startsWith('deploy.') ? value + ' s' : value
   }
   if (['deploy.sleepApplication', 'source.checkSuites'].includes(field) && /^(true|false)$/.test(value)) {
     return value === 'true' ? 'On' : 'Off'
@@ -24,6 +34,22 @@ function settingValue(field, value) {
 }
 
 function createdResource(resource) {
+  if (resource?.type === 'service' && resource.name === 'api') {
+    const { build, deploy } = resource
+    const regions = deploy?.multiRegionConfig ?? {}
+    if (resource.kind !== 'empty' || resource.source || resource.networking || deploy?.startCommand ||
+        Object.keys(regions).length !== 1 || regions.iad?.numReplicas !== 1) return 'Hidden'
+    return [
+      'Private API (Virginia, US · 1 replica · no source)',
+      'Dockerfile ' + settingValue('build.dockerfilePath', JSON.stringify(build?.dockerfilePath)),
+      'Pre-deploy ' + settingValue('deploy.preDeployCommand', JSON.stringify(deploy.preDeployCommand)) +
+        ' · ' + settingValue('deploy.preDeployTimeoutSeconds', String(deploy.preDeployTimeoutSeconds)),
+      'Readiness ' + settingValue('deploy.healthcheckPath', JSON.stringify(deploy.healthcheckPath)) +
+        ' · ' + settingValue('deploy.healthcheckTimeout', String(deploy.healthcheckTimeout)),
+      'Serverless ' + settingValue('deploy.sleepApplication', String(deploy.sleepApplication)),
+      'Watch paths', settingValue('build.watchPatterns', JSON.stringify(build?.watchPatterns ?? [])),
+    ].join('<br>')
+  }
   if (resource?.type === 'database' && resource.engine === 'postgres') {
     const regions = Object.keys(resource.deploy?.multiRegionConfig ?? {})
     return regions.length === 1 && regions[0] === 'iad' ? 'PostgreSQL (Virginia, US)' : 'PostgreSQL'
