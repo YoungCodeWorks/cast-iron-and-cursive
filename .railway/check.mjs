@@ -20,3 +20,11 @@ assert(isDeepStrictEqual(frontend.variables, {
   CookbookHost: preserve(),
   RAILWAY_DOCKERFILE_PATH: preserve(),
 }), 'Keep the public frontend variables in Railway and leave ApiOrigin unset')
+
+const cookbook = resources.find(resource => resource.address === 'database.cookbook')
+assert.equal(cookbook?.engine, 'postgres')
+assert.equal(cookbook.source.image, 'ghcr.io/railwayapp-templates/postgres-ssl:18')
+assert.deepEqual(cookbook.deploy.multiRegionConfig, { ams: { numReplicas: 1 } })
+assert.equal(cookbook.defaultMountPath, '/var/lib/postgresql/data')
+assert.deepEqual(cookbook.volume, { region: 'ams', sizeMB: 5000 })
+assert.equal(cookbook.networking, undefined, 'Keep PostgreSQL private without a public domain or TCP proxy')

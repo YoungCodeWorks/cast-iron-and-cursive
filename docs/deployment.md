@@ -4,7 +4,7 @@ These instructions are for authorized deployments of Cast Iron & Cursive. See th
 
 ## Review Railway infrastructure
 
-[`.railway/railway.ts`](../.railway/railway.ts) describes the existing `frontend` in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
+[`.railway/railway.ts`](../.railway/railway.ts) declares the public `frontend` and private `cookbook` PostgreSQL service in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
 
 For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). One Railway project token powers preview, apply and verification. Keep the workflow disabled until GitHub approval and rejection have been tested.
 
@@ -23,13 +23,27 @@ railway login
 npm --prefix .railway run plan
 ```
 
-The initial plan must show **no changes** (exit 0). Exit 2 means changes are pending. Check the target and reconcile differences before proceeding. Other failures, including missing credentials, leave the comparison unverified.
+Once the declaration is applied, the plan must show **no changes** (exit 0). Exit 2 means changes are pending. Check the target and reconcile differences before proceeding. Other failures, including missing credentials, leave the comparison unverified.
 
 To reimport live settings, run `npm --prefix .railway run pull -- --force` only in a clean checkout. This overwrites the local TypeScript file. Inspect the diff, rerun the tests and repeat the plan. The generated Railway domain is omitted on import. Verify the GitHub deployment trigger and domain target port separately after changes.
 
 The importer uses `preserve()` to keep existing variable values in Railway. Supply these values separately for a fresh environment. With managed variables, removing a variable from the declaration can remove it from the service. Avoid `--include-variables`, `--decrypt-variables` and `--show-values` to keep secrets out of files and logs.
 
 For later changes, edit the TypeScript file and review the diff, redacted plan and expected cost together. Only run [`railway config apply`](https://docs.railway.com/cli/config) after explicit approval for the same project, environment and changes. Verify the next plan shows no changes. Keep production credentials out of PR jobs.
+
+### Provision private PostgreSQL
+
+The first [database plan](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/61) adds only `database.cookbook`, its volume and its source. Check the GitHub summary for PostgreSQL 18 and 5,000 MB of persistent storage in `ams` (Amsterdam). Reject any unrelated change. The [database](https://docs.railway.com/databases/postgresql) uses private networking by default. Keep public domains and TCP proxies disabled. Leave the public notice disconnected.
+
+After approval, check that the follow-up plan is clean and Railway reports a healthy database with the volume mounted at `/var/lib/postgresql/data`. Verify there is no public route or TCP proxy. Record the actual major version, region, capacity and [usage](https://docs.railway.com/pricing) for [#24](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/24). If provisioning fails, inspect the service and volume before retrying. Keep the volume intact.
+
+When [#63](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) creates the private API, set this **API-only** Npgsql value with Railway references. Keep the resolved value out of logs and the frontend.
+
+```dotenv
+ConnectionStrings__cookbook=Host=${{cookbook.RAILWAY_PRIVATE_DOMAIN}};Port=${{cookbook.PGPORT}};Database=${{cookbook.PGDATABASE}};Username=${{cookbook.PGUSER}};Password=${{cookbook.PGPASSWORD}};SSL Mode=Require
+```
+
+Check private connectivity from the API environment and confirm the database is empty before the first migration. Stop if it contains legacy data and follow the Descope cutover below. Run `/app/efbundle` only as the API pre-deploy command. Before inviting families, save a synthetic draft through the API, restart PostgreSQL and reopen the draft. Record the backup schedule and a restore rehearsal under [#25](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/25).
 
 ### Supply application secrets
 
@@ -66,7 +80,7 @@ Both images listen on Railway’s `PORT`, use `/health` for readiness and run as
 
 **One-time Descope cutover.** Start the beta with a fresh database. Before running the bundle against an existing database, stop the old API, take a backup and check the [identity migration limits](access.md#start-the-first-family). The migration drops a column the old API reads. Keep the cookbook offline while deploying the Descope API first and the frontend second. If you need to revert, restore the matching database backup and application versions together. Follow the [recovery checks](access.md#before-reopening-a-restored-database) before reopening access.
 
-After verifying the frontend baseline, plan [private PostgreSQL](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/61), [private photo storage](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/62) and the [private API](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) in the same TypeScript file. Reuse the frontend. Define each service’s `build.watchPatterns` from its Dockerfile inputs, including shared files in both lists. Keep the first backend deployment manual.
+After verifying [private PostgreSQL](#provision-private-postgresql), plan [private photo storage](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/62) and the [private API](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) in the same TypeScript file. Reuse the frontend. Define each service’s `build.watchPatterns` from its Dockerfile inputs, including shared files in both lists. Keep the first backend deployment manual.
 
 Configure [both hosts](#configure-both-hosts) and [Descope sign-in](access.md) before attaching the app hostname. After sign-off, connect both services to `main` with **Wait for CI** enabled. For subsequent releases, keep schema and API changes compatible with the previous release so the services can deploy in either order. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
 
