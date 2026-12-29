@@ -31,3 +31,6 @@ assert.equal(cookbook.deploy.sleepApplication, true)
 assert.equal(cookbook.defaultMountPath, '/var/lib/postgresql/data')
 assert.deepEqual(cookbook.volume, { region: 'iad', sizeMB: 5000 })
 assert.equal(cookbook.networking, undefined, 'Keep PostgreSQL private without a public domain or TCP proxy')
+
+const photos = resources.find(resource => resource.address === 'bucket.photos')
+assert.deepEqual(photos?.config, { region: 'iad' }, 'Keep photos in Virginia without browser or expiry rules')

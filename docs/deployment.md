@@ -4,7 +4,7 @@ These instructions are for authorized deployments of Cast Iron & Cursive. See th
 
 ## Review Railway infrastructure
 
-[`.railway/railway.ts`](../.railway/railway.ts) declares the public `frontend` and private `cookbook` PostgreSQL service in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
+[`.railway/railway.ts`](../.railway/railway.ts) declares the public `frontend`, private `cookbook` PostgreSQL service and private `photos` bucket in the **production** environment of **Cast Iron and Cursive**. [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code) runs separately from application builds. A merge can trigger a frontend build. Infrastructure changes need a separate apply step.
 
 For the approval workflow, follow the [GitHub setup and recovery guide](../.railway/README.md#approve-infrastructure-in-github). One Railway project token powers preview, apply and verification. Keep the workflow disabled until GitHub approval and rejection have been tested.
 
@@ -47,11 +47,17 @@ Both the frontend and PostgreSQL request [Railway Serverless](https://docs.railw
 
 Check private connectivity from the API environment and confirm the database is empty before the first migration. Stop if it contains legacy data and follow the Descope cutover below. Run `/app/efbundle` only as the API pre-deploy command. Before inviting families, save a synthetic draft through the API, restart PostgreSQL and reopen the draft. Record the backup schedule and a restore rehearsal under [#25](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/25).
 
+### Provision private photo storage
+
+For [#62](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/62), approve only one addition, `bucket.photos` in Virginia (`iad`). [Railway buckets](https://docs.railway.com/storage-buckets) are private and the region is fixed at creation. After approval, confirm the live region and a clean follow-up plan. Track storage separately from the database volume in [#24](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/24) and include photos in the [restore rehearsal](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/25).
+
+When the [private API](#configure-both-hosts) is available, write and read a synthetic image, verify an anonymous read of the same object fails, then delete the test object. Through the API, verify that the original and preview survive an API replacement and that signed-out users and other families cannot read either image.
+
 ### Supply application secrets
 
 Use [sealed Railway variables](https://docs.railway.com/variables#sealed-variables) only for secrets. Supply secret values directly to the service that needs them and select **Seal** in the variable menu. Examples include the Descope client secret, session certificates containing private keys and any credential-bearing connection string you supply. Keep public settings such as `CookbookHost`, `ApiOrigin` and the Descope client ID readable.
 
-For credentials Railway manages, use [service references](https://docs.railway.com/variables#reference-variables) such as `${{Bucket.SECRET_ACCESS_KEY}}` so you never copy the underlying value. In `.railway/railway.ts`, use `preserve()` for sealed variables. It keeps the value already in Railway and does not seal it. Never pass application secrets through the GitHub planning job.
+For credentials Railway manages, use [service references](https://docs.railway.com/variables#reference-variables) such as `${{photos.SECRET_ACCESS_KEY}}` so you never copy the underlying value. In `.railway/railway.ts`, use `preserve()` for sealed variables. It keeps the value already in Railway and does not seal it. Never pass application secrets through the GitHub planning job.
 
 Sealing is irreversible. Provision sealed values separately for each environment, including duplicates. To rotate one, use **Edit** on the individual variable and start a fresh infrastructure plan after the change.
 
@@ -82,7 +88,7 @@ Both images listen on Railway’s `PORT`, use `/health` for readiness and run as
 
 **One-time Descope cutover.** Start the beta with a fresh database. Before running the bundle against an existing database, stop the old API, take a backup and check the [identity migration limits](access.md#start-the-first-family). The migration drops a column the old API reads. Keep the cookbook offline while deploying the Descope API first and the frontend second. If you need to revert, restore the matching database backup and application versions together. Follow the [recovery checks](access.md#before-reopening-a-restored-database) before reopening access.
 
-After verifying [private PostgreSQL](#provision-private-postgresql), plan [private photo storage](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/62) and the [private API](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) in the same TypeScript file. Reuse the frontend. Define each service’s `build.watchPatterns` from its Dockerfile inputs, including shared files in both lists. Keep the first backend deployment manual.
+After verifying [private PostgreSQL](#provision-private-postgresql) and [private photo storage](#provision-private-photo-storage), plan the [private API](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) in the same TypeScript file. Reuse the frontend. Define each service’s `build.watchPatterns` from its Dockerfile inputs, including shared files in both lists. Keep the first backend deployment manual.
 
 Configure [both hosts](#configure-both-hosts) and [Descope sign-in](access.md) before attaching the app hostname. After sign-off, connect both services to `main` with **Wait for CI** enabled. For subsequent releases, keep schema and API changes compatible with the previous release so the services can deploy in either order. Verify the public notice, app sign-in and invitation flow with synthetic accounts. A deployment rollback does not undo a database migration.
 
@@ -101,14 +107,14 @@ dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend
 1. Configure [Descope and the initial owner](access.md#configure-descope-for-the-hosted-beta), [session keys](#protect-session-keys) and `ConnectionStrings__cookbook` on the backend. Apply the [migration bundle](development.md#change-the-schema) separately before starting `dotnet artifacts/api/CastIronAndCursive.Web.dll`. The API assumes the schema is ready.
 2. Set `ApiOrigin` on the frontend to the API service origin including scheme and port. Start with `dotnet artifacts/frontend/CastIronAndCursive.Frontend.dll`. Expose the frontend over HTTPS. It forwards `/api` and `/auth` to the API and keeps the browser on one origin. Use the [public frontend origin for Descope](access.md).
 3. Bind each service to its assigned port using `ASPNETCORE_HTTP_PORTS`. Check `/health` and `/alive` on each service. API readiness includes the configured database. Check `/api/me` through the frontend to verify the proxy connection. For the two-domain beta, run this check on the app hostname.
-4. Create a private [Railway bucket](https://docs.railway.com/storage-buckets) and add its read/write variable references to the **API only**. Replace `Bucket` with the bucket service name. Use the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
+4. Add the [private photo bucket](#provision-private-photo-storage) references to the **API only**. The references resolve to the base HTTPS endpoint and the actual S3 bucket name, including its unique suffix.
 
 ```dotenv
-Photos__Endpoint=${{Bucket.ENDPOINT}}
-Photos__Bucket=${{Bucket.BUCKET}}
-Photos__AccessKey=${{Bucket.ACCESS_KEY_ID}}
-Photos__SecretKey=${{Bucket.SECRET_ACCESS_KEY}}
-Photos__Region=${{Bucket.REGION}}
+Photos__Endpoint=${{photos.ENDPOINT}}
+Photos__Bucket=${{photos.BUCKET}}
+Photos__AccessKey=${{photos.ACCESS_KEY_ID}}
+Photos__SecretKey=${{photos.SECRET_ACCESS_KEY}}
+Photos__Region=${{photos.REGION}}
 ```
 
 The default URL style is virtual-hosted. Set `Photos__ForcePathStyle=true` only if the bucket’s Credentials tab specifies path style. Aspire sets this for local SeaweedFS. The API needs GetObject, PutObject and DeleteObject in the private bucket. Without storage configuration, uploads and authorized photo reads return 503. Typed entry still works.

@@ -1,4 +1,4 @@
-import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
+import { bucket, defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {
   const region = "iad";
@@ -21,6 +21,6 @@ export default defineRailway(() => {
 
   return project("Cast Iron and Cursive", {
     variables: { managed: true },
-    resources: [frontend, cookbook],
+    resources: [frontend, cookbook, bucket("photos", { region })],
   });
 });
