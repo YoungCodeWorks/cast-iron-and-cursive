@@ -1,0 +1,107 @@
+import { createHash } from 'node:crypto'
+import { appendFileSync, readFileSync } from 'node:fs'
+
+// The saved plan can contain credentials even when Railway hides them in its diff.
+// Only publish identifiers and known public settings from the CLI's display details.
+function identifier(value) {
+  return typeof value === 'string' && /^[\w.-]{1,120}$/.test(value) ? `\`${value}\`` : 'Hidden'
+}
+
+function settingValue(field, value) {
+  if (value === 'null' || value === 'unset') return 'Unset'
+  if (/^(deploy\.healthcheckTimeout|regions\.[\w-]+)$/.test(field) && /^\d+$/.test(value)) {
+    return field === 'deploy.healthcheckTimeout' ? value + ' s' : value
+  }
+  if (['deploy.sleepApplication', 'source.checkSuites'].includes(field) && /^(true|false)$/.test(value)) {
+    return value === 'true' ? 'On' : 'Off'
+  }
+  if ((field === 'source.branch' && value === '"main"') ||
+      (field === 'build.dockerfilePath' && /^"release\/(api|frontend)\/Dockerfile"$/.test(value)) ||
+      (field === 'deploy.healthcheckPath' && value === '"/health"')) return `\`${value.slice(1, -1)}\``
+  return 'Hidden'
+}
+
+function createdResource(resource) {
+  if (resource?.type === 'database' && resource.engine === 'postgres') return 'PostgreSQL'
+  if (resource?.type === 'bucket' && ['ams', 'iad', 'sin', 'sjc'].includes(resource.config?.region)) {
+    return `Bucket (${resource.config.region})`
+  }
+  return 'Present'
+}
+
+function rowsFor(change) {
+  const { kind, address, field, variable, details } = change
+  const resource = identifier(address)
+  const setting = variable ?? field
+  const target = setting ? resource + ' · ' + identifier(setting) : resource
+  if (kind.endsWith('.delete')) return [['Delete', target, 'Present', 'Absent']]
+  if (kind.endsWith('.create')) return [['Add', target, 'Absent', createdResource(change.resource)]]
+  if (kind === 'variable.set') {
+    return [Object.hasOwn(change, 'before')
+      ? ['Modify', target, 'Hidden', 'Hidden']
+      : ['Add', target, 'Unset', 'Hidden']]
+  }
+  // Railway emits a separate source operation when creating a database.
+  if (kind === 'resource.update' && field === 'source' && change.before === null && !details?.length) {
+    const image = change.after?.image
+    const source = image === 'ghcr.io/railwayapp-templates/postgres-ssl:18' ? 'PostgreSQL 18 (SSL)' : 'Hidden'
+    return [['Add', target, 'Unset', source]]
+  }
+  if (kind === 'resource.update' && details?.length) {
+    return details.map(detail => {
+      const match = /^([\w.-]+) \((.+) → (.+)\)$/.exec(detail)
+      if (!match) return ['Modify', target, 'Hidden', 'Hidden']
+      const [, key, before, after] = match
+      return ['Modify', resource + ' · ' + identifier(key), settingValue(key, before), settingValue(key, after)]
+    })
+  }
+  return [['Modify', target, 'Hidden', 'Hidden']]
+}
+
+function preview(bytes, status, environment, sha) {
+  const plan = JSON.parse(bytes)
+  const changes = plan.changeSet?.changes
+  // Usage errors also exit 2. Never request approval without a matching plan.
+  if (!environment || plan.environmentId !== environment || plan.kind !== 'railway.config.plan' ||
+      !Array.isArray(changes) || typeof plan.destructive !== 'boolean' ||
+      status !== (changes.length ? '2' : '0')) throw new Error()
+
+  const rows = changes.flatMap(rowsFor)
+  const counts = { Add: 0, Modify: 0, Delete: 0 }
+  for (const [action] of rows) counts[action]++
+  const label = (count, noun) => count + ' ' + noun + (count === 1 ? '' : 's')
+  const blocked = plan.destructive || counts.Delete > 0
+  const lines = [
+    '## Railway infrastructure preview — Production', '',
+    `**${label(counts.Add, 'addition')} · ${label(counts.Modify, 'modification')} · ${label(counts.Delete, 'deletion')}**`, '',
+  ]
+  if (blocked) lines.push('**Blocked.** This plan includes destructive changes. No deployment will run.')
+  else if (!rows.length) lines.push('Production matches the configuration. No deployment required.')
+  else lines.push('Check the proposed changes below before choosing **Review deployments**.')
+
+  if (rows.length) {
+    lines.push('', '| Change | Resource and setting | Before | After |', '| --- | --- | --- | --- |',
+      ...rows.map(row => '| ' + row.join(' | ') + ' |'))
+    if (rows.some(row => row.includes('Hidden'))) {
+      lines.push('', 'Hidden values include secrets and settings that cannot be displayed safely.')
+    }
+  }
+  lines.push('', 'Commit ' + identifier(sha))
+  const digest = !blocked && rows.length ? createHash('sha256').update(bytes).digest('hex') : null
+  if (digest) lines.push('', 'Plan SHA-256 `' + digest + '`')
+  const summary = lines.join('\n') + '\n'
+  if (Buffer.byteLength(summary) > 1024 * 1024) throw new Error()
+  return { summary, digest, blocked }
+}
+
+try {
+  const { RAILWAY_ENVIRONMENT_ID, GITHUB_SHA, GITHUB_STEP_SUMMARY, GITHUB_OUTPUT } = process.env
+  const result = preview(readFileSync(0), process.argv[2], RAILWAY_ENVIRONMENT_ID, GITHUB_SHA)
+  appendFileSync(GITHUB_STEP_SUMMARY, result.summary)
+  if (result.digest) appendFileSync(GITHUB_OUTPUT, 'digest=' + result.digest + '\n')
+  if (result.blocked) process.exitCode = 1
+} catch {
+  // Parsing errors can quote the raw plan.
+  console.error('Could not verify or display the Railway plan. Approval stopped.')
+  process.exitCode = 1
+}

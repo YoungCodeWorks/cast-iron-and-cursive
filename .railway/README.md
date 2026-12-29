@@ -10,7 +10,7 @@ These checks need no Railway credentials. The live plan is a separate step.
 
 After the app deploys, the [Railway success event](../.github/workflows/railway-deployed.yml) starts a preview on verified `main`. This keeps approval outside [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci). For a retry after a completed or failed deployment, choose **Actions → Railway infrastructure → Run workflow → main**.
 
-1. Read Railway’s redacted diff in the GitHub job summary. The dashboard link opens the current environment. A clean plan finishes immediately. Errors, deletes and destructive changes stop the run.
+1. Open the run's **Summary** and scroll below the jobs to **Railway infrastructure preview — Production**. Compare **Before** and **After** for each resource or setting. The totals count table rows. **Unset** means Railway reported no explicit value. **Hidden** protects variables, commands and unrecognized values. If you cannot verify a change, reject it. A clean plan finishes immediately. Errors, deletes and destructive changes stop the run.
 2. Use **Review deployments → railway-infrastructure** to approve or reject the plan. Rejection prevents the apply job from running.
 3. Only the SHA-256 digest passes between jobs. After approval the workflow regenerates the plan from the same commit. If its digest matches and the commit is still current and verified, [Railway](https://docs.railway.com/cli/config) applies that exact file with `--plan`. A final plan must show no changes. No plan file is uploaded.
 
