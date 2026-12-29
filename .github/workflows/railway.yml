@@ -1,4 +1,5 @@
 name: Railway infrastructure
+run-name: Railway ${{ inputs.target || 'infrastructure' }} · ${{ github.sha }}
 
 on:
   workflow_run:
@@ -6,6 +7,13 @@ on:
     branches: [main]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      target:
+        description: Preview infrastructure or release one service to production
+        type: choice
+        required: true
+        default: infrastructure
+        options: [infrastructure, frontend, api]
 
 permissions:
   contents: read
@@ -25,7 +33,7 @@ jobs:
       vars.RAILWAY_INFRA_ENABLED == 'true' &&
       github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && inputs.target == 'infrastructure') ||
         (github.event.workflow_run.event == 'push' &&
          github.event.workflow_run.head_branch == 'main' &&
          github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -46,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          result=$(gh run list --workflow verify.yml --branch main --event push --commit "$GITHUB_SHA" \
+          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow verify.yml --branch main --event push --commit "$GITHUB_SHA" \
             --limit 1 --json conclusion --jq '.[0].conclusion')
           test "$result" = success
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
@@ -84,8 +92,7 @@ jobs:
     if: github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Only eligible, nonempty plans compete for the production lock.
-    concurrency:
+    concurrency: &production
       group: railway-infrastructure-production
       cancel-in-progress: false
     environment: railway-plan
@@ -105,13 +112,16 @@ jobs:
             exit 1
           fi
       - *verified
-      - name: Apply the approved plan
+      - &unstaged
+        name: Check for uncommitted Railway changes
         env: *railway
         run: |
-          # A saved plan checks the source tree and live version. Also exclude uncommitted dashboard edits.
           curl -fsS https://backboard.railway.com/graphql/v2 -H "Project-Access-Token: $RAILWAY_TOKEN" \
             --json "$(jq -n --arg id "$RAILWAY_ENVIRONMENT_ID" '{query:"query($id: String!) { environmentStagedChanges(environmentId: $id) { patch } }", variables:{id:$id}}')" |
             jq -e '(.errors == null) and (.data.environmentStagedChanges.patch == {})' >/dev/null
+      - name: Apply the approved plan
+        env: *railway
+        run: |
           railway config apply --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
             --plan "$RUNNER_TEMP/plan.json" --yes >/dev/null 2>&1
       - name: Compare live settings after apply
@@ -129,3 +139,56 @@ jobs:
           node .railway/preview.mjs "$status" --after-apply < "$plan"
       - if: always()
         run: rm -f "$RUNNER_TEMP/plan.json"
+
+  verify-release:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      (inputs.target == 'frontend' || inputs.target == 'api')
+    runs-on: ubuntu-24.04
+    steps:
+      - *verified
+
+  approve-release:
+    name: Approve ${{ inputs.target }} release to production
+    needs: verify-release
+    if: github.run_attempt == '1'
+    permissions: {}
+    environment: railway-infrastructure
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          SERVICE: ${{ inputs.target }}
+        run: echo "Approved $SERVICE release for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: approve-release
+    if: github.run_attempt == '1'
+    concurrency: *production
+    environment: railway-plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SERVICE: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/railway
+      - name: Require production to match the reviewed infrastructure
+        env: *railway
+        run: |
+          : "${RAILWAY_TOKEN:?Missing Railway token}" "${RAILWAY_PROJECT_ID:?}" "${RAILWAY_ENVIRONMENT_ID:?}"
+          railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --detailed-exit-code >/dev/null 2>&1
+      - *unstaged
+      - *verified
+      - name: Upload the verified revision and wait for Railway
+        env: *railway
+        run: |
+          # A closed log stream alone does not confirm that Railway deployed the image.
+          railway up --json --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+            --service "$SERVICE" --message "$SERVICE $GITHUB_SHA" 2>/dev/null |
+            jq -se 'last == {"status":"success"}' >/dev/null
+          echo "Railway deployed $SERVICE at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

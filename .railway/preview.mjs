@@ -9,6 +9,9 @@ function identifier(value) {
 
 function settingValue(field, value) {
   if (value === 'null' || value === 'unset') return 'Unset'
+  if (field === 'source.type' && value === '"empty"') return 'Manual upload'
+  if (field === 'source.type' && value === '"github"') return 'GitHub'
+  if (field === 'source.repo' && value === '"YoungCodeWorks/cast-iron-and-cursive"') return '`YoungCodeWorks/cast-iron-and-cursive`'
   if (field === 'build.watchPatterns') {
     const paths = JSON.parse(value)
     if (Array.isArray(paths) && paths.length && paths.every(path => typeof path === 'string' && (
@@ -37,7 +40,7 @@ function createdResource(resource) {
   if (resource?.type === 'service' && resource.name === 'api') {
     const { build, deploy } = resource
     const regions = deploy?.multiRegionConfig ?? {}
-    if (resource.kind !== 'empty' || resource.source || resource.networking || deploy?.startCommand ||
+    if (resource.kind !== 'empty' || resource.source?.type !== 'empty' || resource.networking || deploy?.startCommand ||
         Object.keys(regions).length !== 1 || regions.iad?.numReplicas !== 1) return 'Hidden'
     return [
       'Private API (Virginia, US · 1 replica · no source)',
