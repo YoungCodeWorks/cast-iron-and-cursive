@@ -110,11 +110,14 @@ test('US move shows the frontend replica changes and new database, volume and im
   assert.ok(result.markdown.includes('`source` | Unset | PostgreSQL 18 (SSL)'))
 })
 
-test('new bucket shows its region', t => {
+test('the private photo bucket is the only addition in its approval preview', t => {
   const result = run(t, plan([
-    { kind: 'resource.create', address: 'bucket.cards', resource: { type: 'bucket', config: { region: 'iad' } } },
+    { kind: 'resource.create', address: 'bucket.photos', resource: { type: 'bucket', config: { region: 'iad' } } },
   ]))
-  assert.ok(result.markdown.includes('`bucket.cards` | Absent | Bucket (iad)'))
+  assert.equal(result.status, 0)
+  assert.match(result.outputs, /^digest=/)
+  assert.ok(result.markdown.includes('1 addition · 0 modifications · 0 deletions'))
+  assert.ok(result.markdown.includes('| Add | `bucket.photos` | Absent | Private bucket (Virginia, US · iad) |'))
 })
 
 test('raw plans, variable values, commands and Markdown never reach the summary or logs', t => {

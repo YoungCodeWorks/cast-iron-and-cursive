@@ -29,7 +29,8 @@ function createdResource(resource) {
     return regions.length === 1 && regions[0] === 'iad' ? 'PostgreSQL (Virginia, US)' : 'PostgreSQL'
   }
   if (resource?.type === 'bucket' && ['ams', 'iad', 'sin', 'sjc'].includes(resource.config?.region)) {
-    return `Bucket (${resource.config.region})`
+    const region = resource.config.region
+    return region === 'iad' ? 'Private bucket (Virginia, US · iad)' : `Private bucket (${region})`
   }
   return 'Present'
 }
