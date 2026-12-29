@@ -122,6 +122,16 @@ test('the private photo bucket is the only addition in its approval preview', t 
   assert.ok(result.markdown.includes('| Add | `bucket.photos` | Absent | Private bucket (Virginia, US · iad) |'))
 })
 
+test('the frontend source change shows removal of the GitHub trigger without displaying arbitrary repos', t => {
+  const { markdown } = run(t, plan([{ kind: 'resource.update', address: 'service.frontend', field: 'source',
+    details: ['source.checkSuites (true → null)', 'source.repo ("YoungCodeWorks/cast-iron-and-cursive" → null)',
+      'source.type ("github" → "empty")', 'source.repo ("PRIVATE" → null)'],
+  }]))
+  assert.ok(markdown.includes('GitHub | Manual upload'))
+  assert.ok(markdown.includes('`YoungCodeWorks/cast-iron-and-cursive` | Unset'))
+  assert.ok(markdown.includes('`source.checkSuites` | On | Unset'))
+})
+
 test('the API plan shows the approved bundle and image paths while hiding arbitrary commands and variables', async t => {
   const { resources } = await configure(createRailwayContext({ environment: 'production' }), project)
   const api = resources.find(resource => resource.address === 'service.api')

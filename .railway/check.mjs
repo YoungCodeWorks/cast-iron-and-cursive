@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
-import { createRailwayContext, preserve, project, ref } from 'railway/iac'
+import { createRailwayContext, empty, preserve, project, ref } from 'railway/iac'
 import configure from './railway.ts'
 
 const context = createRailwayContext({ command: 'plan', environment: 'production' })
@@ -9,14 +9,10 @@ const { resources, variables } = await configure(context, project)
 assert.deepEqual(variables, { managed: true })
 const frontend = resources.find(resource => resource.address === 'service.frontend')
 assert(frontend, 'Missing production frontend')
-assert.equal(frontend.source?.repo, 'YoungCodeWorks/cast-iron-and-cursive')
-assert.equal(frontend.source?.branch, 'main')
-assert.equal(frontend.source?.checkSuites, true, 'Enable Wait for CI on the frontend')
 assert.equal(frontend.deploy.sleepApplication, true)
 assert.deepEqual(frontend.deploy.multiRegionConfig, { iad: { numReplicas: 1 } })
 assert.equal(frontend.build?.dockerfilePath, 'release/frontend/Dockerfile')
 
-// Only the public notice is approved for automatic deployment before #34.
 assert.deepEqual(Object.keys(frontend.networking?.customDomains ?? {}), ['castironandcursive.com'])
 assert(isDeepStrictEqual(frontend.variables, {
   CookbookHost: preserve(),
@@ -37,7 +33,6 @@ assert.deepEqual(photos?.config, { region: 'iad' }, 'Keep photos in Virginia wit
 
 const api = resources.find(resource => resource.address === 'service.api')
 assert.equal(api?.kind, 'empty')
-assert.equal(api.source, undefined, 'Keep the API disconnected from GitHub until release approval')
 assert.equal(api.networking, undefined, 'Do not expose the API via public domains or TCP proxies')
 assert.equal(api.build.dockerfilePath, 'release/api/Dockerfile')
 assert.deepEqual(api.deploy, {
@@ -73,7 +68,8 @@ assert(isDeepStrictEqual(api.variables, {
 
 // Compare watch paths with the repository inputs of each image, excluding stage copies.
 for (const { build, source } of [frontend, api]) {
-  assert.equal(source?.rootDirectory, undefined)
+  // Omitting the source leaves an existing GitHub trigger in place.
+  assert.deepEqual(source, empty(), 'Both services must use the approved release workflow')
   assert.equal(build.builder, 'DOCKERFILE')
   const dockerfile = await readFile(new URL('../' + build.dockerfilePath, import.meta.url), 'utf8')
   const inputs = new Set(['/.dockerignore', '/' + build.dockerfilePath])

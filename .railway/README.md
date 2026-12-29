@@ -6,15 +6,21 @@ These checks need no Railway credentials. The live plan is a separate step.
 
 ## Approve infrastructure in GitHub
 
-[Railway infrastructure](../.github/workflows/railway.yml) is **off by default**. Railway still builds the application from GitHub independently. This workflow does not authorize the public cutover or change the release gates in #31 and #34.
+[Railway infrastructure](../.github/workflows/railway.yml) has three targets. The default `infrastructure` target previews settings when `RAILWAY_INFRA_ENABLED` is true. The separate `frontend` and `api` targets require a manual run and approval. A push never selects an application. Keep both Railway sources explicitly empty so GitHub pushes cannot bypass approval.
 
-When enabled, the workflow previews the latest `main` after [Verify Cast Iron and Cursive](../.github/workflows/verify.yml) succeeds on a push. It ignores deployment status events, including its own approval and apply events. GitHub can still list one skipped workflow after Verify when disabled. To retry against verified `main`, choose **Actions → Railway infrastructure → Run workflow → main**.
-
-Review pending changes promptly. Railway's [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) can hold the application deploy if it sees an outstanding approval on the same commit. Check the application deployment separately.
+When enabled, the infrastructure workflow previews the latest `main` after [Verify Cast Iron and Cursive](../.github/workflows/verify.yml) succeeds on a push. It ignores deployment status events, including its own approval and apply events. To retry against verified `main`, choose **Actions → Railway infrastructure → Run workflow → main → infrastructure**.
 
 1. Open the run's **Summary** and scroll below the jobs to **Railway infrastructure preview — Production**. Compare **Before** and **After** for each resource or setting. The totals count table rows. **Unset** means Railway reported no explicit value. **Hidden** protects variable values, arbitrary commands and unrecognized settings. For the [private API](../docs/deployment.md#stage-the-private-api), check the source, region, Dockerfile, watch paths, `/app/efbundle` and timeouts. Review the variable references in the declaration. If you cannot verify a change, reject it. A clean plan finishes immediately. Errors, deletes and destructive changes stop the run.
 2. Use **Review deployments → railway-infrastructure** to approve or reject the plan. Rejection prevents the apply job from running.
 3. Only the SHA-256 digest passes between jobs. After approval the workflow regenerates the plan from the same commit. If its digest matches and the commit is still current and verified, [Railway](https://docs.railway.com/cli/config) applies that exact file with `--plan`. A final plan must show no changes. No plan file is uploaded.
+
+## Release one service
+
+1. Check the prerequisites for the [frontend notice](../docs/deployment.md#deploy-the-public-beta-notice) or [private API](../docs/deployment.md#first-manual-release). Choose **Actions → Railway infrastructure → Run workflow** on `main`. Select `frontend` or `api`. Each run releases only that service.
+2. The workflow checks that the selected SHA is still the tip of `main` and its push run of Verify succeeded. Review the service and SHA in the run title before approving through `railway-infrastructure`. Approval covers that service and revision only.
+3. After approval the upload job shares a production lock with infrastructure changes. It requires a clean plan and no staged Railway edits, checks Verify and the branch tip again, then runs [`railway up`](https://docs.railway.com/cli/up) from a clean checkout. It requires an explicit success result. Check deployment status in Railway if the job fails or times out. An upload may continue after GitHub stops waiting. Start a fresh run for a new approval.
+
+The infrastructure switch controls previews only. Restrict direct Railway uploads and dashboard changes to authorized operators because those paths bypass GitHub.
 
 ## Set up before enabling
 
@@ -23,7 +29,7 @@ One [Railway project token](https://docs.railway.com/integrations/api#project-to
 1. Restrict both [GitHub environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) to the branch `main`. Keep `railway-plan` free of required reviewers. On `railway-infrastructure`, require only `davidallyoung`, leave **Prevent self-review** unchecked and disable administrator bypass. This approval job needs no Railway secret.
 2. Rehearse approval and rejection on disposable resources. Confirm separate runners generate matching digests and rejection skips apply.
 3. In Railway **Project Settings → Tokens**, create a project token scoped to production. In GitHub **Settings → Environments → railway-plan**, add it once as the environment secret `RAILWAY_TOKEN`.
-4. Set repository variables `RAILWAY_PROJECT_ID` and `RAILWAY_ENVIRONMENT_ID` to the production target. Set `RAILWAY_INFRA_ENABLED` to `true` last. Clear it to stop future runs and reject pending approvals separately.
+4. Set repository variables `RAILWAY_PROJECT_ID` and `RAILWAY_ENVIRONMENT_ID` to the production target. Set `RAILWAY_INFRA_ENABLED` to `true` last. Clear it to stop future infrastructure previews and reject pending approvals separately.
 
 ## Recover safely
 

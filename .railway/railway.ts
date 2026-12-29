@@ -1,4 +1,4 @@
-import { bucket, defineRailway, github, postgres, preserve, project, ref, service } from "railway/iac";
+import { bucket, defineRailway, empty, postgres, preserve, project, ref, service } from "railway/iac";
 
 export default defineRailway(() => {
   const region = "iad";
@@ -9,7 +9,7 @@ export default defineRailway(() => {
     "/.dockerignore",
   ];
   const frontend = service("frontend", {
-    source: github("YoungCodeWorks/cast-iron-and-cursive", { branch: "main", checkSuites: true }),
+    source: empty(),
     build: {
       buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/frontend/Dockerfile",
       watchPatterns: [
@@ -34,8 +34,8 @@ export default defineRailway(() => {
   cookbook.deploy = { ...cookbook.deploy, sleepApplication: true };
   const photos = bucket("photos", { region });
 
-  // Leave the source disconnected until the first manual release (#63).
   const api = service("api", {
+    source: empty(),
     build: {
       buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/api/Dockerfile",
       watchPatterns: [
