@@ -150,6 +150,9 @@ test('the API plan shows the approved bundle and image paths while hiding arbitr
   for (const path of [...frontend.build.watchPatterns, ...api.build.watchPatterns]) {
     assert.ok(markdown.includes('`' + path + '`'))
   }
+  api.source = { type: 'github', repo: 'PRIVATE' }
+  assert.doesNotMatch(run(t, data).markdown, /no source/)
+  delete api.source
   api.deploy.preDeployCommand.push('PRIVATE')
   api.build.watchPatterns.push('/PRIVATE')
   assert.match(run(t, data).markdown, /Pre-deploy Hidden/)

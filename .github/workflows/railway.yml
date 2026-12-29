@@ -58,12 +58,24 @@ jobs:
             --limit 1 --json conclusion --jq '.[0].conclusion')
           test "$result" = success
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-      - name: Preview production
-        id: preview
+      - &manual-sources
+        name: Require manual uploads for both services
         env: &railway
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
           : "${RAILWAY_TOKEN:?Set RAILWAY_TOKEN in the railway-plan environment}"
+          # Infrastructure plans can create missing services. Releases require both to exist.
+          railway status --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --json 2>/dev/null |
+            jq -e --arg project "$RAILWAY_PROJECT_ID" --arg env "$RAILWAY_ENVIRONMENT_ID" --arg job "$GITHUB_JOB" '
+              select(.id == $project) | .environments.edges[].node | select(.id == $env) |
+              [.serviceInstances.edges[].node | select(.serviceName == "frontend" or .serviceName == "api")] |
+              all(.source == {repo: null, image: null}) and
+              (length == (unique_by(.serviceName) | length)) and
+              ($job == "plan" or $job == "apply" or length == 2)' >/dev/null
+      - name: Preview production
+        id: preview
+        env: *railway
+        run: |
           plan="$RUNNER_TEMP/plan.json"
           trap 'rm -f "$plan"' EXIT
           status=0
@@ -112,6 +124,7 @@ jobs:
             exit 1
           fi
       - *verified
+      - *manual-sources
       - &unstaged
         name: Check for uncommitted Railway changes
         env: *railway
@@ -124,6 +137,7 @@ jobs:
         run: |
           railway config apply --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
             --plan "$RUNNER_TEMP/plan.json" --yes >/dev/null 2>&1
+      - *manual-sources
       - name: Compare live settings after apply
         env: *railway
         run: |
@@ -182,6 +196,7 @@ jobs:
           : "${RAILWAY_TOKEN:?Missing Railway token}" "${RAILWAY_PROJECT_ID:?}" "${RAILWAY_ENVIRONMENT_ID:?}"
           railway config plan --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
             --detailed-exit-code >/dev/null 2>&1
+      - *manual-sources
       - *unstaged
       - *verified
       - name: Upload the verified revision and wait for Railway

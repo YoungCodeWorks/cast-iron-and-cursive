@@ -6,7 +6,9 @@ These checks need no Railway credentials. The live plan is a separate step.
 
 ## Approve infrastructure in GitHub
 
-[Railway infrastructure](../.github/workflows/railway.yml) has three targets. The default `infrastructure` target previews settings when `RAILWAY_INFRA_ENABLED` is true. The separate `frontend` and `api` targets require a manual run and approval. A push never selects an application. Keep both Railway sources explicitly empty so GitHub pushes cannot bypass approval.
+[Railway infrastructure](../.github/workflows/railway.yml) has three targets. The default `infrastructure` target previews settings when `RAILWAY_INFRA_ENABLED` is true. The separate `frontend` and `api` targets require a manual run and approval. A push never selects an application. Keep both Railway sources disconnected so GitHub pushes cannot bypass approval.
+
+Railway CLI 5.91.2 stores a disconnected source as absent. Declaring `source: empty()` can disconnect a repository, but each subsequent plan proposes the same change from `null` to `empty`. Omit `source` in steady state. Since this leaves existing sources unmanaged, the workflow checks both services directly with `railway status` before preview, before and after apply, and before an application upload. If this check fails, inspect **Settings → Source** on both services and confirm the project and environment before proceeding.
 
 When enabled, the infrastructure workflow previews the latest `main` after [Verify Cast Iron and Cursive](../.github/workflows/verify.yml) succeeds on a push. It ignores deployment status events, including its own approval and apply events. To retry against verified `main`, choose **Actions → Railway infrastructure → Run workflow → main → infrastructure**.
 

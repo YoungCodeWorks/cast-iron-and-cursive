@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
-import { createRailwayContext, empty, preserve, project, ref } from 'railway/iac'
+import { createRailwayContext, preserve, project, ref } from 'railway/iac'
 import configure from './railway.ts'
 
 const context = createRailwayContext({ command: 'plan', environment: 'production' })
@@ -68,8 +68,7 @@ assert(isDeepStrictEqual(api.variables, {
 
 // Compare watch paths with the repository inputs of each image, excluding stage copies.
 for (const { build, source } of [frontend, api]) {
-  // Omitting the source leaves an existing GitHub trigger in place.
-  assert.deepEqual(source, empty(), 'Both services must use the approved release workflow')
+  assert.equal(source, undefined, 'Omit source for manual uploads, including the empty() placeholder')
   assert.equal(build.builder, 'DOCKERFILE')
   const dockerfile = await readFile(new URL('../' + build.dockerfilePath, import.meta.url), 'utf8')
   const inputs = new Set(['/.dockerignore', '/' + build.dockerfilePath])
