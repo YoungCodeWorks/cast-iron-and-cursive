@@ -40,7 +40,7 @@ function createdResource(resource) {
   if (resource?.type === 'service' && resource.name === 'api') {
     const { build, deploy } = resource
     const regions = deploy?.multiRegionConfig ?? {}
-    if (resource.kind !== 'empty' || resource.source?.type !== 'empty' || resource.networking || deploy?.startCommand ||
+    if (resource.kind !== 'empty' || resource.source != null || resource.networking || deploy?.startCommand ||
         Object.keys(regions).length !== 1 || regions.iad?.numReplicas !== 1) return 'Hidden'
     return [
       'Private API (Virginia, US · 1 replica · no source)',

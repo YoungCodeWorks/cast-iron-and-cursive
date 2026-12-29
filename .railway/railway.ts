@@ -1,4 +1,4 @@
-import { bucket, defineRailway, empty, postgres, preserve, project, ref, service } from "railway/iac";
+import { bucket, defineRailway, postgres, preserve, project, ref, service } from "railway/iac";
 
 export default defineRailway(() => {
   const region = "iad";
@@ -8,8 +8,8 @@ export default defineRailway(() => {
     "/global.json",
     "/.dockerignore",
   ];
+  // Railway stores a disconnected source as absent. The workflow checks both live sources.
   const frontend = service("frontend", {
-    source: empty(),
     build: {
       buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/frontend/Dockerfile",
       watchPatterns: [
@@ -35,7 +35,6 @@ export default defineRailway(() => {
   const photos = bucket("photos", { region });
 
   const api = service("api", {
-    source: empty(),
     build: {
       buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/api/Dockerfile",
       watchPatterns: [
