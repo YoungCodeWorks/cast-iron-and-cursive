@@ -59,21 +59,38 @@ test('each setting has its own row and only the exact file digest passes to appr
   assert.ok(result.markdown.includes(digest))
 })
 
-test('database source and bucket region show up alongside the new resources', t => {
+test('US move shows the frontend replica changes and new database, volume and image', t => {
   const result = run(t, plan([
-    { kind: 'resource.create', address: 'database.example', resource: { type: 'database', engine: 'postgres' } },
+    { kind: 'resource.update', address: 'service.frontend', field: 'deploy',
+      details: ['regions.ams (1 → null)', 'regions.iad (null → 1)'] },
+    { kind: 'resource.create', address: 'database.example', resource: {
+      type: 'database', engine: 'postgres', deploy: { multiRegionConfig: { iad: { numReplicas: 1 } } },
+    } },
+    { kind: 'resource.update', address: 'database.example', field: 'volume', before: null,
+      after: { region: 'iad', sizeMB: 5000 } },
     { kind: 'resource.update', address: 'database.example', field: 'source', before: null,
       after: { image: 'ghcr.io/railwayapp-templates/postgres-ssl:18' } },
-    { kind: 'resource.create', address: 'bucket.cards', resource: { type: 'bucket', config: { region: 'ams' } } },
   ]))
-  assert.match(result.markdown, /3 additions · 0 modifications · 0 deletions/)
+  assert.match(result.markdown, /3 additions · 2 modifications · 0 deletions/)
+  assert.ok(result.markdown.includes('Amsterdam replicas | 1 | Unset'))
+  assert.ok(result.markdown.includes('Virginia, US replicas | Unset | 1'))
+  assert.ok(result.markdown.includes('`database.example` | Absent | PostgreSQL (Virginia, US)'))
+  assert.ok(result.markdown.includes('`volume` | Absent | 5000 MB (Virginia, US)'))
   assert.ok(result.markdown.includes('`source` | Unset | PostgreSQL 18 (SSL)'))
-  assert.ok(result.markdown.includes('`bucket.cards` | Absent | Bucket (ams)'))
+})
+
+test('new bucket shows its region', t => {
+  const result = run(t, plan([
+    { kind: 'resource.create', address: 'bucket.cards', resource: { type: 'bucket', config: { region: 'iad' } } },
+  ]))
+  assert.ok(result.markdown.includes('`bucket.cards` | Absent | Bucket (iad)'))
 })
 
 test('raw plans, variable values, commands and Markdown never reach the summary or logs', t => {
   const data = plan([
     { kind: 'variable.set', address: 'service.frontend', variable: 'EXAMPLE', after: { value: 'PRIVATE' } },
+    { kind: 'resource.update', address: 'database.example', field: 'volume', before: null,
+      after: { region: 'iad', sizeMB: 'PRIVATE' } },
     { kind: 'variable.set', address: 'service.frontend', variable: 'SECOND',
       before: { value: 'PRIVATE' }, details: ['source.branch ("PRIVATE" → "PRIVATE")'] },
     { kind: 'resource.update', address: 'service.frontend', field: 'deploy',

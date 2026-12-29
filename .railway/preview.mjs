@@ -22,7 +22,10 @@ function settingValue(field, value) {
 }
 
 function createdResource(resource) {
-  if (resource?.type === 'database' && resource.engine === 'postgres') return 'PostgreSQL'
+  if (resource?.type === 'database' && resource.engine === 'postgres') {
+    const regions = Object.keys(resource.deploy?.multiRegionConfig ?? {})
+    return regions.length === 1 && regions[0] === 'iad' ? 'PostgreSQL (Virginia, US)' : 'PostgreSQL'
+  }
   if (resource?.type === 'bucket' && ['ams', 'iad', 'sin', 'sjc'].includes(resource.config?.region)) {
     return `Bucket (${resource.config.region})`
   }
@@ -41,7 +44,13 @@ function rowsFor(change) {
       ? ['Modify', target, 'Hidden', 'Hidden']
       : ['Add', target, 'Unset', 'Hidden']]
   }
-  // Railway emits a separate source operation when creating a database.
+  // Railway emits separate volume and source operations when creating a database.
+  if (kind === 'resource.update' && field === 'volume' && change.before === null && !details?.length) {
+    const { sizeMB, region } = change.after ?? {}
+    const volume = Number.isSafeInteger(sizeMB) && sizeMB > 0 && region === 'iad'
+      ? `${sizeMB} MB (Virginia, US)` : 'Hidden'
+    return [['Add', target, 'Absent', volume]]
+  }
   if (kind === 'resource.update' && field === 'source' && change.before === null && !details?.length) {
     const image = change.after?.image
     const source = image === 'ghcr.io/railwayapp-templates/postgres-ssl:18' ? 'PostgreSQL 18 (SSL)' : 'Hidden'
@@ -52,7 +61,9 @@ function rowsFor(change) {
       const match = /^([\w.-]+) \((.+) → (.+)\)$/.exec(detail)
       if (!match) return ['Modify', target, 'Hidden', 'Hidden']
       const [, key, before, after] = match
-      return ['Modify', resource + ' · ' + identifier(key), settingValue(key, before), settingValue(key, after)]
+      const label = key === 'regions.ams' ? 'Amsterdam replicas'
+        : key === 'regions.iad' ? 'Virginia, US replicas' : identifier(key)
+      return ['Modify', resource + ' · ' + label, settingValue(key, before), settingValue(key, after)]
     })
   }
   return [['Modify', target, 'Hidden', 'Hidden']]
