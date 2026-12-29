@@ -10,7 +10,7 @@ function plan(changes = []) {
   return { kind: 'railway.config.plan', environmentId: 'test', destructive: false, changeSet: { changes } }
 }
 
-function run(t, data, status = 2) {
+function run(t, data, status = 2, ...args) {
   const dir = mkdtempSync(join(tmpdir(), 'railway-summary-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const summary = join(dir, 'summary')
@@ -18,7 +18,7 @@ function run(t, data, status = 2) {
   writeFileSync(summary, '')
   writeFileSync(output, '')
   const input = typeof data === 'string' ? data : JSON.stringify(data) + '\n'
-  const result = spawnSync(process.execPath, ['preview.mjs', String(status)], {
+  const result = spawnSync(process.execPath, ['preview.mjs', String(status), ...args], {
     cwd: import.meta.dirname, input, encoding: 'utf8',
     env: { ...process.env, RAILWAY_ENVIRONMENT_ID: 'test', GITHUB_SHA: 'abc123',
       GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output },
@@ -27,8 +27,39 @@ function run(t, data, status = 2) {
   const markdown = readFileSync(summary, 'utf8')
   const outputs = readFileSync(output, 'utf8')
   assert.doesNotMatch(markdown + outputs + result.stderr + result.stdout, /PRIVATE|654321|<script>|injected/)
-  return { markdown, outputs, status: result.status, input }
+  return { markdown, outputs, status: result.status, input, stderr: result.stderr }
 }
+
+test('Serverless is a reviewable setting and only the initial preview can request approval', t => {
+  const data = plan([{ kind: 'resource.update', address: 'database.cookbook', field: 'deploy',
+    details: ['deploy.sleepApplication (null → true)'] }])
+  const result = run(t, data)
+  assert.match(result.outputs, /^digest=/)
+  assert.ok(result.markdown.includes('`deploy.sleepApplication` | Unset | On'))
+  const drift = run(t, data, 2, '--after-apply')
+  assert.equal(drift.status, 1)
+  assert.equal(drift.outputs, '')
+  assert.match(drift.markdown, /accepted the apply, but differences remain/)
+  assert.doesNotMatch(drift.markdown, /Review deployments/)
+})
+
+test('follow-up shows remaining region changes and never suggests another apply', t => {
+  const data = plan([{ kind: 'resource.update', address: 'database.cookbook', field: 'volume',
+    details: ['volume.region ("ams" → "iad")'], after: { value: 'PRIVATE' } }])
+  data.destructive = true
+  const drift = run(t, data, 2, '--after-apply')
+  assert.equal(drift.status, 1)
+  assert.equal(drift.outputs, '')
+  assert.ok(drift.markdown.includes('| Amsterdam | Virginia, US |'))
+  assert.doesNotMatch(drift.markdown, /No deployment will run|Review deployments/)
+  const clean = run(t, plan(), 0, '--after-apply')
+  assert.equal(clean.status, 0)
+  assert.equal(clean.outputs, '')
+  assert.match(clean.markdown, /matches the approved revision/)
+  const broken = run(t, 'PRIVATE', 1, '--after-apply')
+  assert.equal(broken.status, 1)
+  assert.match(broken.stderr, /accepted the apply but verification failed/)
+})
 
 test('clean production needs no deployment or approval', t => {
   const result = run(t, plan(), 0)

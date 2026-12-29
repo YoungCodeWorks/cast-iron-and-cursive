@@ -17,6 +17,7 @@ export default defineRailway(() => {
     region,
     volume: { region, sizeMB: 5000 },
   });
+  cookbook.deploy = { ...cookbook.deploy, sleepApplication: true };
 
   return project("Cast Iron and Cursive", {
     variables: { managed: true },

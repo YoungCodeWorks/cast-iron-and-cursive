@@ -9,6 +9,8 @@ function identifier(value) {
 
 function settingValue(field, value) {
   if (value === 'null' || value === 'unset') return 'Unset'
+  if (field === 'volume.region' && value === '"ams"') return 'Amsterdam'
+  if (field === 'volume.region' && value === '"iad"') return 'Virginia, US'
   if (/^(deploy\.healthcheckTimeout|regions\.[\w-]+)$/.test(field) && /^\d+$/.test(value)) {
     return field === 'deploy.healthcheckTimeout' ? value + ' s' : value
   }
@@ -69,7 +71,7 @@ function rowsFor(change) {
   return [['Modify', target, 'Hidden', 'Hidden']]
 }
 
-function preview(bytes, status, environment, sha) {
+function preview(bytes, status, environment, sha, afterApply) {
   const plan = JSON.parse(bytes)
   const changes = plan.changeSet?.changes
   // Usage errors also exit 2. Never request approval without a matching plan.
@@ -81,12 +83,16 @@ function preview(bytes, status, environment, sha) {
   const counts = { Add: 0, Modify: 0, Delete: 0 }
   for (const [action] of rows) counts[action]++
   const label = (count, noun) => count + ' ' + noun + (count === 1 ? '' : 's')
-  const blocked = plan.destructive || counts.Delete > 0
+  const blocked = plan.destructive || counts.Delete > 0 || (afterApply && rows.length > 0)
   const lines = [
-    '## Railway infrastructure preview — Production', '',
+    afterApply ? '## Railway settings after apply — Production' : '## Railway infrastructure preview — Production', '',
     `**${label(counts.Add, 'addition')} · ${label(counts.Modify, 'modification')} · ${label(counts.Delete, 'deletion')}**`, '',
   ]
-  if (blocked) lines.push('**Blocked.** This plan includes destructive changes. No deployment will run.')
+  if (afterApply) {
+    lines.push(blocked
+      ? '**Railway accepted the apply, but differences remain.** Inspect the live resources before retrying. No rollback was requested.'
+      : 'Railway accepted the apply. The live configuration matches the approved revision.')
+  } else if (blocked) lines.push('**Blocked.** This plan includes destructive changes. No deployment will run.')
   else if (!rows.length) lines.push('Production matches the configuration. No deployment required.')
   else lines.push('Check the proposed changes below before choosing **Review deployments**.')
 
@@ -105,14 +111,17 @@ function preview(bytes, status, environment, sha) {
   return { summary, digest, blocked }
 }
 
+const afterApply = process.argv[3] === '--after-apply'
 try {
   const { RAILWAY_ENVIRONMENT_ID, GITHUB_SHA, GITHUB_STEP_SUMMARY, GITHUB_OUTPUT } = process.env
-  const result = preview(readFileSync(0), process.argv[2], RAILWAY_ENVIRONMENT_ID, GITHUB_SHA)
+  const result = preview(readFileSync(0), process.argv[2], RAILWAY_ENVIRONMENT_ID, GITHUB_SHA, afterApply)
   appendFileSync(GITHUB_STEP_SUMMARY, result.summary)
   if (result.digest) appendFileSync(GITHUB_OUTPUT, 'digest=' + result.digest + '\n')
   if (result.blocked) process.exitCode = 1
 } catch {
   // Parsing errors can quote the raw plan.
-  console.error('Could not verify or display the Railway plan. Approval stopped.')
+  console.error(afterApply
+    ? 'Railway accepted the apply but verification failed. Inspect production before retrying.'
+    : 'Could not verify or display the Railway plan. Approval stopped.')
   process.exitCode = 1
 }
