@@ -182,10 +182,10 @@ function New-BackedUpCertificate($Slot) {
 }
 
 function Save-Backup($Name, $Pfx) {
-    $path = "repos/$env:GITHUB_REPOSITORY/environments/session-recovery/secrets"
+    $path = "repos/$env:GITHUB_REPOSITORY/environments/$env:SESSION_ENVIRONMENT/secrets"
     $names = gh api --paginate $path --jq '.secrets[].name' 2>$null
     if ($LASTEXITCODE -or $names -contains $Name) { throw 'Cannot reserve backup name.' }
-    $Pfx | gh secret set $Name --repo $env:GITHUB_REPOSITORY --env session-recovery *> $null
+    $Pfx | gh secret set $Name --repo $env:GITHUB_REPOSITORY --env $env:SESSION_ENVIRONMENT *> $null
     if ($LASTEXITCODE) { throw 'Backup failed.' }
     $saved = gh api "$path/$Name" --jq '.name' 2>$null
     if ($LASTEXITCODE -or $saved -cne $Name) { throw 'Backup not confirmed.' }
@@ -215,7 +215,7 @@ mutation($id:String!) {
 }
 
 function Invoke-SessionMaintenance {
-    $path = "repos/$env:GITHUB_REPOSITORY/environments/session-recovery/variables/SESSION_KEY_STATE"
+    $path = "repos/$env:GITHUB_REPOSITORY/environments/$env:SESSION_ENVIRONMENT/variables/SESSION_KEY_STATE"
     $state = Get-RailwayState
     $receipt = gh api $path --jq '.value' 2>$null
     if ($LASTEXITCODE) { throw 'Cannot read session metadata.' }

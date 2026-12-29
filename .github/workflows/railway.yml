@@ -84,30 +84,20 @@ jobs:
           test -s "$plan" || exit 1
           node .railway/preview.mjs "$status" < "$plan"
 
-  approve:
+  apply:
     name: Review production changes in Summary
     needs: plan
     if: needs.plan.outputs.digest != '' && github.run_attempt == '1'
     environment:
-      name: railway-infrastructure
+      name: railway-plan
       url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    permissions: {}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Record the approved revision
-        run: echo "Approved Railway changes for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
-  apply:
-    needs: [plan, approve]
     env:
       PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
-    if: github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency: &production
       group: railway-infrastructure-production
       cancel-in-progress: false
-    environment: railway-plan
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -164,20 +154,9 @@ jobs:
     steps:
       - *verified
 
-  approve-release:
-    name: Approve ${{ inputs.target }} release to production
-    needs: verify-release
-    if: github.run_attempt == '1'
-    permissions: {}
-    environment: railway-infrastructure
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          SERVICE: ${{ inputs.target }}
-        run: echo "Approved $SERVICE release for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-
   release:
-    needs: approve-release
+    name: Release ${{ inputs.target }} to production
+    needs: verify-release
     if: github.run_attempt == '1'
     concurrency: *production
     environment: railway-plan

@@ -26,24 +26,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  retirement:
+  certificates:
+    name: ${{ inputs.review_digest && 'Apply' || 'Preview' }} · ${{ inputs.operation }} session certificates
     if: >-
       github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
-      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      inputs.operation == 'retire' && inputs.review_digest != ''
-    environment: railway-infrastructure
-    permissions: {}
-    runs-on: ubuntu-24.04
-    steps:
-      - run: echo 'Approved removal after reviewing last use, restored sessions and retained backups.'
-
-  certificates:
-    needs: retirement
-    if: >-
-      !cancelled() && github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
-      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      (inputs.operation != 'retire' || inputs.review_digest == '' || needs.retirement.result == 'success')
-    environment: session-production
+      github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    environment: &production railway-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -64,6 +52,7 @@ jobs:
       - name: Check metadata and perform the reviewed operation
         shell: pwsh
         env:
+          SESSION_ENVIRONMENT: *production
           OPERATION: ${{ inputs.operation }}
           REVIEW_DIGEST: ${{ inputs.review_digest }}
           CHECKS_CONFIRMED: ${{ inputs.checks_confirmed }}

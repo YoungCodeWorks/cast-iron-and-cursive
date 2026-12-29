@@ -5,6 +5,7 @@ $env:RAILWAY_ENVIRONMENT_ID = 'test-environment'
 $env:RAILWAY_API_ID = 'test-api'
 $env:GITHUB_SHA = 'test-sha'
 $env:GITHUB_REPOSITORY = 'test/repo'
+$env:SESSION_ENVIRONMENT = 'railway-plan'
 $env:CHECKS_CONFIRMED = 'true'
 $script:LASTEXITCODE = 0
 $script:receipt = 'EMPTY'
@@ -21,7 +22,7 @@ $script:project = @{ id = 'test-project'; name = 'Cast Iron and Cursive' }
 function gh {
     $script:LASTEXITCODE = 0
     if ($args[0] -eq 'secret') {
-        if ($args[-1] -cne 'session-recovery') { throw 'Wrong recovery environment.' }
+        if ($args[-1] -cne $env:SESSION_ENVIRONMENT) { throw 'Wrong backup environment.' }
         if ($rejectBackup) { $script:LASTEXITCODE = 1; return }
         $script:backups.Add($args[2], (Get-Digest ($input | Out-String).Trim()))
     } elseif ($args[1] -eq '--paginate') {
