@@ -1,0 +1,78 @@
+name: API session certificates
+run-name: Production API · ${{ inputs.review_digest && 'apply' || 'dry-run' }} · ${{ inputs.operation }} · ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Change to preview or apply
+        type: choice
+        required: true
+        options: [initialize, preload, activate, confirm, rollback, retire]
+      review_digest:
+        description: Leave blank for dry-run. Supply the reviewed digest to apply.
+        type: string
+      checks_confirmed:
+        description: I verified no staged changes, exclusive Railway access and the runbook checks for this operation.
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: session-certificates
+  cancel-in-progress: false
+
+jobs:
+  retirement:
+    if: >-
+      github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      inputs.operation == 'retire' && inputs.review_digest != ''
+    environment: railway-infrastructure
+    permissions: {}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Approved removal after reviewing last use, restored sessions and retained backups.'
+
+  certificates:
+    needs: retirement
+    if: >-
+      !cancelled() && github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      (inputs.operation != 'retire' || inputs.review_digest == '' || needs.retirement.result == 'success')
+    environment: session-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: railway-infrastructure-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Require successful Verify on current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow verify.yml --branch main --event push --commit "$GITHUB_SHA" \
+            --limit 1 --json conclusion --jq '.[0].conclusion')
+          test "$result" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Check metadata and perform the reviewed operation
+        shell: pwsh
+        env:
+          OPERATION: ${{ inputs.operation }}
+          REVIEW_DIGEST: ${{ inputs.review_digest }}
+          CHECKS_CONFIRMED: ${{ inputs.checks_confirmed }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_API_ID: ${{ vars.RAILWAY_API_ID }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          GH_TOKEN: ${{ secrets.SESSION_BACKUP_TOKEN }}
+        run: |
+          if (!$env:GH_TOKEN -or !$env:RAILWAY_TOKEN -or $env:RUNNER_DEBUG) { throw 'Check environment credentials and disable debug logging.' }
+          . ./scripts/SessionCertificates.ps1
+          Invoke-SessionMaintenance

@@ -15,14 +15,29 @@ public static class FamilySessionKeys
         var protection = builder.Services.AddDataProtection()
             .SetApplicationName(preview ? "CastIronAndCursive.Preview" : $"CastIronAndCursive.Family.{environment.EnvironmentName}");
         var settings = builder.Configuration.GetSection("SessionKeys");
-        if (preview || (environment.IsDevelopment() && string.IsNullOrWhiteSpace(settings["Certificate"])))
+        if (preview || (environment.IsDevelopment() && !settings.Exists()))
             return;
 
+        if (settings.GetChildren().Any(child => child.Key is not ("CertificateA" or "CertificateB" or "ActiveCertificate")))
+            throw new InvalidOperationException("Remove legacy or unexpected SessionKeys settings after checking the key ring.");
+
+        var active = settings["ActiveCertificate"] switch
+        {
+            "A" => "CertificateA",
+            "B" => "CertificateB",
+            _ => throw new InvalidOperationException("SessionKeys:ActiveCertificate must be A or B.")
+        };
+        var inactive = active == "CertificateA" ? "CertificateB" : "CertificateA";
         builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Warning);
-        var current = LoadCertificate(settings, "Certificate");
+        var current = LoadCertificate(settings, active);
         protection.PersistKeysToDbContext<TContext>().ProtectKeysWithCertificate(current);
-        if (!string.IsNullOrWhiteSpace(settings["PreviousCertificate"]))
-            protection.UnprotectKeysWithAnyCertificate(current, LoadCertificate(settings, "PreviousCertificate"));
+        if (settings.GetSection(inactive).Exists())
+        {
+            var other = LoadCertificate(settings, inactive);
+            if (current.Equals(other))
+                throw new InvalidOperationException("SessionKeys slots must contain distinct certificates.");
+            protection.UnprotectKeysWithAnyCertificate(current, other);
+        }
     }
 
     private static X509Certificate2 LoadCertificate(IConfigurationSection settings, string name)

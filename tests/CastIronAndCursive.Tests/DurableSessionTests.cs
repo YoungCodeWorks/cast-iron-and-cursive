@@ -11,15 +11,17 @@ public partial class AppHostTests
         var token = timeout.Token;
         using var owner = fixture.Session();
         await fixture.Login(owner);
-        using var guest = fixture.Session();
-        using var linked = fixture.Session();
+        var guestCookies = new CookieContainer();
+        var linkedCookies = new CookieContainer();
+        using var guest = fixture.Session(guestCookies);
+        using var linked = fixture.Session(linkedCookies);
         var guestId = (await Read(await Accept(guest, await Invite(owner, "June")))).GetProperty("id").GetGuid();
         var linkedId = (await Read(await Accept(linked, await Invite(owner, "Nell")))).GetProperty("id").GetGuid();
         await fixture.LinkEmail(linked, "nell-durable");
         var guestDraft = await SaveDraft(guest, "Peach jam");
         var linkedDraft = await SaveDraft(linked, "Plum cake");
 
-        await fixture.RotateAndRestartApiAsync(token);
+        await fixture.RotateAndRestartApiAsync("B", token, (guestCookies, guestId), (linkedCookies, linkedId));
 
         await CheckDraft(guest, guestDraft, "Peach jam");
         await CheckDraft(linked, linkedDraft, "Plum cake");
@@ -30,8 +32,12 @@ public partial class AppHostTests
         var cookies = new CookieContainer();
         using var newDevice = fixture.Session(cookies);
         await Read(await Accept(newDevice, replacement));
-        await fixture.CheckNewCertificateAsync(cookies, guestId);
-        await fixture.RestartApiAsync(token);
+        await fixture.CheckNewCertificateAsync(cookies, guestId, "B", token);
+        await fixture.RotateAndRestartApiAsync("A", token, (cookies, guestId));
+        var latestCookies = new CookieContainer();
+        using var latest = fixture.Session(latestCookies);
+        var latestId = (await Read(await Accept(latest, await Invite(owner, "Alex")))).GetProperty("id").GetGuid();
+        await fixture.CheckNewCertificateAsync(latestCookies, latestId, "A", token);
 
         await CheckRevoked();
         await CheckDraft(newDevice, guestDraft, "Peach jam");

@@ -62,6 +62,10 @@ assert(isDeepStrictEqual(api.variables, {
   Family__OwnerEmail: preserve(),
   Family__OwnerName: preserve(),
   Family__Name: preserve(),
+  SessionKeys__ActiveCertificate: preserve(),
+  SessionKeys__CertificateA: preserve(),
+  SessionKeys__CertificateB: preserve(),
+  // Preserve legacy slots until the operator has verified recovery.
   SessionKeys__Certificate: preserve(),
   SessionKeys__PreviousCertificate: preserve(),
 }), 'Keep credentials in Railway and use the private database and photo references')

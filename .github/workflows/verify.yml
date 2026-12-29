@@ -56,6 +56,8 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet tool restore
+      - name: Rehearse session certificate operations offline
+        run: pwsh -NoProfile -File scripts/Test-SessionCertificates.ps1
       - run: dotnet publish src/CastIronAndCursive.Web -c Release -o artifacts/api
       - run: dotnet build tests/CastIronAndCursive.Tests -c Release
       - run: dotnet ef migrations has-pending-model-changes --project src/CastIronAndCursive.Database --configuration Release --no-build
