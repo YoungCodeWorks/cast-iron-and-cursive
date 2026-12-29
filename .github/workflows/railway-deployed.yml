@@ -1,0 +1,19 @@
+name: Railway application deployed
+
+# Railway deploys a SHA without a branch ref. A successful run lets the separate
+# infrastructure workflow start on protected main after Wait for CI has finished.
+on: deployment_status
+permissions: {}
+
+jobs:
+  deployed:
+    if: >-
+      vars.RAILWAY_INFRA_ENABLED == 'true' &&
+      github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
+      github.event.deployment.environment == 'Cast Iron and Cursive / production' &&
+      github.event.deployment.creator.id == 68434857 &&
+      github.event.deployment_status.creator.id == 68434857 &&
+      github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Railway deployed $GITHUB_SHA"
