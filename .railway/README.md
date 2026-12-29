@@ -8,7 +8,9 @@ These checks need no Railway credentials. The live plan is a separate step.
 
 [Railway infrastructure](../.github/workflows/railway.yml) is **off by default**. Railway still builds the application from GitHub independently. This workflow does not authorize the public cutover or change the release gates in #31 and #34.
 
-After the app deploys, the [Railway success event](../.github/workflows/railway-deployed.yml) starts a preview on verified `main`. This keeps approval outside [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci). For a retry after a completed or failed deployment, choose **Actions → Railway infrastructure → Run workflow → main**.
+When enabled, the workflow previews the latest `main` after [Verify Cast Iron and Cursive](../.github/workflows/verify.yml) succeeds on a push. It ignores deployment status events, including its own approval and apply events. GitHub can still list one skipped workflow after Verify when disabled. To retry against verified `main`, choose **Actions → Railway infrastructure → Run workflow → main**.
+
+Review pending changes promptly. Railway's [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) can hold the application deploy if it sees an outstanding approval on the same commit. Check the application deployment separately.
 
 1. Open the run's **Summary** and scroll below the jobs to **Railway infrastructure preview — Production**. Compare **Before** and **After** for each resource or setting. The totals count table rows. **Unset** means Railway reported no explicit value. **Hidden** protects variables, commands and unrecognized values. If you cannot verify a change, reject it. A clean plan finishes immediately. Errors, deletes and destructive changes stop the run.
 2. Use **Review deployments → railway-infrastructure** to approve or reject the plan. Rejection prevents the apply job from running.
@@ -26,5 +28,7 @@ One [Railway project token](https://docs.railway.com/integrations/api#project-to
 ## Recover safely
 
 If the digest differs or `main` advances, start a fresh run and review it again. Railway does not guarantee byte-identical output. Even a formatting change stops deployment. If apply or verification fails, inspect Railway activity and staged edits before retrying.
+
+If **Apply the approved plan** succeeds but **Compare live settings after apply** fails, Railway may already have changed production. The second table compares live settings with the declaration. Check the running replicas and volume locations separately. A clean plan compares configuration only. Do not repeat a write or remove storage to clear a failed check.
 
 Never publish CLI logs or saved plan JSON. A proposed webhook can appear in `after.value` even if the displayed diff hides it. [Seal application secrets in Railway](../docs/deployment.md#supply-application-secrets) and use `preserve()` in the declaration. Leave ordinary settings readable.

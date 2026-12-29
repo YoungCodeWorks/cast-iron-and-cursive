@@ -43,6 +43,8 @@ When [#63](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/63) cr
 ConnectionStrings__cookbook=Host=${{cookbook.RAILWAY_PRIVATE_DOMAIN}};Port=${{cookbook.PGPORT}};Database=${{cookbook.PGDATABASE}};Username=${{cookbook.PGUSER}};Password=${{cookbook.PGPASSWORD}};SSL Mode=Require
 ```
 
+Both the frontend and PostgreSQL request [Railway Serverless](https://docs.railway.com/deployments/serverless). After approval, verify a new database deployment picked up the setting and check for sleep after 5–10 minutes without outbound traffic. The first connection can take longer. Test a cold connection during API rollout. Check whether connection pools or frequent database health probes prevent sleep before estimating savings. Storage remains billable while compute sleeps.
+
 Check private connectivity from the API environment and confirm the database is empty before the first migration. Stop if it contains legacy data and follow the Descope cutover below. Run `/app/efbundle` only as the API pre-deploy command. Before inviting families, save a synthetic draft through the API, restart PostgreSQL and reopen the draft. Record the backup schedule and a restore rehearsal under [#25](https://github.com/YoungCodeWorks/cast-iron-and-cursive/issues/25).
 
 ### Supply application secrets
