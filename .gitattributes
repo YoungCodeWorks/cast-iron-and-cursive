@@ -1,1 +1,2 @@
 src/client/src/contract.d.ts text eol=lf
+scripts/*.sh text eol=lf

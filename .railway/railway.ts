@@ -1,10 +1,24 @@
-import { bucket, defineRailway, github, postgres, preserve, project, service } from "railway/iac";
+import { bucket, defineRailway, github, postgres, preserve, project, ref, service } from "railway/iac";
 
 export default defineRailway(() => {
   const region = "iad";
+  const sharedInputs = [
+    "/src/CastIronAndCursive.ServiceDefaults/**",
+    "/Directory.Build.props",
+    "/global.json",
+    "/.dockerignore",
+  ];
   const frontend = service("frontend", {
     source: github("YoungCodeWorks/cast-iron-and-cursive", { branch: "main", checkSuites: true }),
-    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/frontend/Dockerfile" },
+    build: {
+      buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/frontend/Dockerfile",
+      watchPatterns: [
+        "/src/client/**",
+        "/src/CastIronAndCursive.Frontend/**",
+        "/release/frontend/Dockerfile",
+        ...sharedInputs,
+      ],
+    },
     healthcheck: "/health",
     healthcheckTimeout: 60,
     replicas: { [region]: 1 },
@@ -18,9 +32,50 @@ export default defineRailway(() => {
     volume: { region, sizeMB: 5000 },
   });
   cookbook.deploy = { ...cookbook.deploy, sleepApplication: true };
+  const photos = bucket("photos", { region });
+
+  // Leave the source disconnected until the first manual release (#63).
+  const api = service("api", {
+    build: {
+      buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "release/api/Dockerfile",
+      watchPatterns: [
+        "/src/CastIronAndCursive.Web/**",
+        "/src/CastIronAndCursive.Family/**",
+        "/src/CastIronAndCursive.Recipes/**",
+        "/src/CastIronAndCursive.Database/**",
+        "/dotnet-tools.json",
+        "/release/api/Dockerfile",
+        ...sharedInputs,
+      ],
+    },
+    preDeploy: "/app/efbundle",
+    healthcheck: "/health",
+    healthcheckTimeout: 60,
+    replicas: { [region]: 1 },
+    deploy: { sleepApplication: true, preDeployTimeoutSeconds: 300 },
+    env: {
+      RAILWAY_DOCKERFILE_PATH: "/release/api/Dockerfile",
+      ConnectionStrings__cookbook: `Host=${cookbook.env.RAILWAY_PRIVATE_DOMAIN};Port=${cookbook.env.PGPORT};Database=${cookbook.env.PGDATABASE};Username=${cookbook.env.PGUSER};Password=${cookbook.env.PGPASSWORD};SSL Mode=Require`,
+      Photos__Endpoint: ref(photos, "ENDPOINT"),
+      Photos__Bucket: ref(photos, "BUCKET"),
+      Photos__AccessKey: ref(photos, "ACCESS_KEY_ID"),
+      Photos__SecretKey: ref(photos, "SECRET_ACCESS_KEY"),
+      Photos__Region: ref(photos, "REGION"),
+      Authentication__Descope__Enabled: "true",
+      Authentication__Descope__PublicOrigin: "https://app.castironandcursive.com",
+      Authentication__Descope__Issuer: preserve(),
+      Authentication__Descope__ClientId: preserve(),
+      Authentication__Descope__ClientSecret: preserve(),
+      Family__OwnerEmail: preserve(),
+      Family__OwnerName: preserve(),
+      Family__Name: preserve(),
+      SessionKeys__Certificate: preserve(),
+      SessionKeys__PreviousCertificate: preserve(),
+    },
+  });
 
   return project("Cast Iron and Cursive", {
     variables: { managed: true },
-    resources: [frontend, cookbook, bucket("photos", { region })],
+    resources: [frontend, cookbook, photos, api],
   });
 });

@@ -71,7 +71,16 @@ The .NET suite launches Aspire with fresh PostgreSQL and a loopback OIDC provide
 
 The client tests include a standalone host check. To run them without Playwright, first run `dotnet publish src/CastIronAndCursive.Frontend -c Release -o artifacts/frontend`, then `npm --prefix src/client test`.
 
-CI starts three jobs in parallel. **Images** builds both [Railway images](deployment.md#build-directly-on-railway), starts each on an assigned port and checks readiness and the migration executable. It verifies the public beta notice and checks that the frontend returns 404 for session and sign-in routes on the public host.
+CI starts three jobs in parallel. **Images** builds both [Railway images](deployment.md#build-directly-on-railway), starts each on an assigned port and checks readiness. It verifies the public beta notice and checks that the frontend returns 404 for session and sign-in routes on the public host.
+
+To rehearse the API pre-deploy step locally, run the following with Bash, Docker, OpenSSL and curl. In Git Bash on Windows, prefix the second command with `MSYS_NO_PATHCONV=1` to preserve Linux container paths.
+
+```sh
+docker build -t cookbook-api -f release/api/Dockerfile .
+bash scripts/verify-api-image.sh
+```
+
+The [image test](../scripts/verify-api-image.sh) starts Railway's PostgreSQL 18 template with disposable storage and SSL. It requires the packaged bundle to fail on a read-only database, then runs it twice with writes enabled before starting the production image. It checks liveness, readiness and a synthetic invitation lookup. The API uses an ephemeral certificate and placeholder OIDC settings. No Railway credentials or real sign-in are needed. The test removes its containers, database volume and network on exit.
 
 **Frontend** checks the generated types, publishes the client and host, and tests client requests and the published site. **Backend** publishes the API, checks migrations and runs the unit and integration tests with `CAST_IRON_AND_CURSIVE_PUBLISHED=api`. Aspire starts the published API without the frontend.
 
