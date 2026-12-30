@@ -31,7 +31,7 @@ jobs:
     if: >-
       github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1'
-    environment: &production production
+    environment: production
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -52,7 +52,6 @@ jobs:
       - name: Check metadata and perform the reviewed operation
         shell: pwsh
         env:
-          SESSION_ENVIRONMENT: *production
           OPERATION: ${{ inputs.operation }}
           REVIEW_DIGEST: ${{ inputs.review_digest }}
           CHECKS_CONFIRMED: ${{ inputs.checks_confirmed }}
@@ -60,8 +59,7 @@ jobs:
           RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
           RAILWAY_API_ID: ${{ vars.RAILWAY_API_ID }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          GH_TOKEN: ${{ secrets.SESSION_BACKUP_TOKEN }}
         run: |
-          if (!$env:GH_TOKEN -or !$env:RAILWAY_TOKEN -or $env:RUNNER_DEBUG) { throw 'Check environment credentials and disable debug logging.' }
+          if (!$env:RAILWAY_TOKEN -or $env:RUNNER_DEBUG) { throw 'Check the Railway token and disable debug logging.' }
           . ./scripts/SessionCertificates.ps1
           Invoke-SessionMaintenance

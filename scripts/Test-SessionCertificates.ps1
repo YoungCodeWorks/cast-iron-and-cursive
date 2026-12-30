@@ -4,39 +4,25 @@ $env:RAILWAY_PROJECT_ID = 'test-project'
 $env:RAILWAY_ENVIRONMENT_ID = 'test-environment'
 $env:RAILWAY_API_ID = 'test-api'
 $env:GITHUB_SHA = 'test-sha'
-$env:GITHUB_REPOSITORY = 'test/repo'
-$env:SESSION_ENVIRONMENT = 'production'
+$env:GITHUB_RUN_ID = '123'
 $env:CHECKS_CONFIRMED = 'true'
-$script:LASTEXITCODE = 0
-$script:receipt = 'EMPTY'
-$script:backups = @{}
+$script:generated = 0
 $script:slots = @{}
 $script:pending = $null
 $script:clock = [datetimeoffset]::UtcNow.AddDays(-60)
 $script:deployment = $null
-$script:rejectBackup = $false
 $script:interrupt = $false
 $script:stage = @{ id = 'stage'; updatedAt = $clock; status = 'STAGED' }
 $script:project = @{ id = 'test-project'; name = 'Cast Iron and Cursive' }
 
-function gh {
-    $script:LASTEXITCODE = 0
-    if ($args[0] -eq 'secret') {
-        if ($args[-1] -cne $env:SESSION_ENVIRONMENT) { throw 'Wrong backup environment.' }
-        if ($rejectBackup) { $script:LASTEXITCODE = 1; return }
-        $script:backups.Add($args[2], (Get-Digest ($input | Out-String).Trim()))
-    } elseif ($args[1] -eq '--paginate') {
-        return $backups.Keys
-    } elseif ($args[1] -eq '--method') {
-        $script:receipt = $args[-1].Substring('value='.Length)
-    } elseif ($args[1] -like '*/variables/SESSION_KEY_STATE') { return $script:receipt }
-    elseif ($args[1] -like '*/secrets/*') {
-        $name = $args[1].Split('/')[-1]
-        if ($backups.ContainsKey($name)) { return $name }
-    } else { throw 'Unknown GitHub operation.' }
-}
+function gh { throw 'Certificate operations must not call GitHub.' }
 
 function Invoke-RailwayQuery($Query, $Variables) {
+    if ($Query.StartsWith('query') -and $Query.Contains('id updatedAt patch')) {
+        $prior = $stage.Clone()
+        $prior.patch = [pscustomobject]($script:pending ?? @{})
+        return @{ environmentStagedChanges = $prior }
+    }
     if ($Query.StartsWith('query')) {
         if ($Query -match '\b(value|config|patch|variablesForServiceDeployment)\b') { throw 'Value requested.' }
         return @{
@@ -59,7 +45,8 @@ function Invoke-RailwayQuery($Query, $Variables) {
         foreach ($name in $script:pending.Keys) {
             if ($name -like 'SessionKeys__Certificate?' -and $script:pending[$name]) {
                 if ($slots[$name] -or !$script:pending[$name].isSealed -or !$script:pending[$name].preserveExisting -or
-                    $backups.Values -notcontains (Get-Digest $script:pending[$name].value)) { throw 'Unprotected write.' }
+                    !$script:pending[$name].value) { throw 'Unprotected write.' }
+                $script:generated++
             }
         }
         $stage.updatedAt = $clock.AddSeconds(1)
@@ -84,7 +71,7 @@ function Invoke-TestOperation($Operation) {
     if ($output -notmatch 'review digest ([A-F0-9]{64})') { throw 'Expected dry-run digest.' }
     $env:REVIEW_DIGEST = $Matches[1]
     $output = Invoke-SessionMaintenance 6>&1 | Out-String -Width 512
-    if ($output -match '[A-Za-z0-9+/]{100,}' -or !$receipt.StartsWith($selection + '_')) { throw 'Unsafe output or wrong active slot.' }
+    if ($output -match '[A-Za-z0-9+/]{100,}' -or !$slots["SESSION_ACTIVE_$selection"]) { throw 'Unsafe output or wrong active slot.' }
     if ($Operation -eq 'initialize' -and $output -notmatch 'Rehearsal passed') { throw 'Missing rehearsal result.' }
 }
 
@@ -110,30 +97,39 @@ $env:CHECKS_CONFIRMED = 'true'
 $slots['SessionKeys__Certificate'] = @{ name = 'SessionKeys__Certificate'; serviceId = 'test-api' }
 Assert-Stopped initialize 'Legacy'
 $slots.Clear()
-$rejectBackup = $true
-Assert-Stopped initialize 'backup failed'
-if ($slots.Count -or $script:pending) { throw 'Railway changed after failed backup.' }
-$rejectBackup = $false
+
+$script:pending = @{ services = @{ frontend = @{ replicas = 2 } } }
+Assert-Stopped initialize 'not empty'
+if ($generated -or $slots.Count -or !$script:pending.services.frontend) { throw 'Unrelated changes affected.' }
+$script:pending = $null
 Invoke-TestOperation initialize
-$initialized = $receipt
+$initialized = $clock
 $repeat = Invoke-SessionMaintenance 6>&1 | Out-String
-if ($repeat -notmatch 'Already initialized' -or $receipt -cne $initialized -or $backups.Count -ne 1 -or
-    $slots.Count -ne 2 -or $selection -cne 'A' -or $script:pending -or $deployment) {
+if ($repeat -notmatch 'Already initialized' -or $clock -ne $initialized -or $generated -ne 1 -or
+    $slots.Count -ne 3 -or $selection -cne 'A' -or $script:pending -or $deployment) {
     throw 'Initialization was not idempotent.'
 }
 $slots['SessionKeys__CertificateA'].isSealed = $false
 Assert-Stopped initialize 'seal status'
 $slots['SessionKeys__CertificateA'].isSealed = $true
-$slots['SessionKeys__CertificateA'].id = 'edited'
-Assert-Stopped preload 'stale selector'
-$slots['SessionKeys__CertificateA'].id = 'SessionKeys__CertificateA'
+$marker = $slots['SESSION_ACTIVE_A']
+$slots.Remove('SESSION_ACTIVE_A')
+Assert-Stopped preload 'ambiguous'
+$slots['SESSION_ACTIVE_A'] = $marker
+$slots['SESSION_ACTIVE_B'] = $marker.Clone()
+$slots['SESSION_ACTIVE_B'].name = 'SESSION_ACTIVE_B'
+Assert-Stopped preload 'ambiguous'
+$slots.Remove('SESSION_ACTIVE_B')
+Write-Host 'PASS  Initialize sealed A once. Reject unsealed or ambiguous settings.'
 Set-TestDeployment
 $interrupt = $true
 Assert-Stopped preload 'Interrupted commit'
-if (!$script:pending -or $slots.Count -ne 2) { throw 'Missing interrupted state.' }
+if (!$script:pending -or $slots.Count -ne 3) { throw 'Missing interrupted state.' }
 $interrupt = $false
+Assert-Stopped preload 'not empty'
 $script:pending = $null # Simulate operator discarding the uncommitted rehearsal patch.
 $stage.updatedAt = $clock
+Write-Host 'PASS  Interrupted preload blocks retry while changes are staged.'
 foreach ($next in 'B','A') {
     Invoke-TestOperation preload
     Assert-Stopped preload 'occupied'
@@ -150,19 +146,27 @@ foreach ($next in 'B','A') {
     Set-TestDeployment
     Assert-Stopped activate 'pending preload'
     Assert-Stopped retire 'Confirm the completed rollout'
-    $beforeConfirmation = $clock
     Invoke-TestOperation confirm
-    if ($clock -ne $beforeConfirmation) { throw 'Confirmation changed Railway.' }
+    if (!$slots['SESSION_ROLLOVER_CONFIRMED']) { throw 'Missing Railway confirmation.' }
+    $old = $slots['SESSION_ROLLOVER_CONFIRMED'].updatedAt
+    $slots['SESSION_ROLLOVER_CONFIRMED'].updatedAt = [datetimeoffset]::UtcNow.AddDays(-29)
     Assert-Stopped retire '30 days'
-    # Simulate the same confirmation on a service that completed rollover over a month ago.
-    $receipt = $receipt -replace '_[0-9]+$', "_$($clock.AddDays(1).ToUnixTimeMilliseconds())"
+    $slots['SESSION_ROLLOVER_CONFIRMED'].updatedAt = $old
     Invoke-TestOperation retire
     Set-TestDeployment
+    Write-Host "PASS  Rotate to $next. Require successful releases and 30 days after confirmation."
 }
 Invoke-TestOperation preload
 Set-TestDeployment
 Invoke-TestOperation activate
 Set-TestDeployment FAILED
 Invoke-TestOperation rollback
-if ($selection -ne 'A' -or $slots.Count -ne 3 -or $backups.Count -ne 5) { throw 'Incorrect rollback or backup loss.' }
+if ($selection -ne 'A' -or $slots.Count -ne 4 -or $generated -ne 5) { throw 'Incorrect rollback or unexpected issuance.' }
+Set-TestDeployment
+Invoke-TestOperation confirm
+Invoke-TestOperation rollback
+if ($selection -ne 'B' -or $slots.Count -ne 4 -or $slots['SESSION_ROLLOVER_CONFIRMED']) { throw 'Stale confirmation after rollback.' }
+Set-TestDeployment
+Assert-Stopped retire 'Confirm the completed rollout'
+Write-Host 'PASS  Rollback keeps both certificates and clears prior confirmation.'
 Write-Host 'Session certificate rehearsal passed.'

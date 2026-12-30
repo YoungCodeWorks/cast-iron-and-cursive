@@ -49,6 +49,20 @@ public class SessionKeyTests
     }
 
     [Fact]
+    public void RailwayMarkerMustMatchTheSelectedSlot()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.Configuration["SessionKeys:ActiveCertificate"] = "A";
+        builder.Configuration["SessionKeys:CertificateA"] = CreateCertificate();
+        builder.Configuration["SESSION_ACTIVE_B"] = "true";
+        Assert.Throws<InvalidOperationException>(() => builder.AddFamilySessionKeys<CookbookDbContext>(false));
+        builder.Configuration["SESSION_ACTIVE_A"] = "true";
+        Assert.Throws<InvalidOperationException>(() => builder.AddFamilySessionKeys<CookbookDbContext>(false));
+        builder.Configuration["SESSION_ACTIVE_B"] = null;
+        builder.AddFamilySessionKeys<CookbookDbContext>(false);
+    }
+
+    [Fact]
     public void RejectsDuplicateCertificates()
     {
         var builder = WebApplication.CreateBuilder();

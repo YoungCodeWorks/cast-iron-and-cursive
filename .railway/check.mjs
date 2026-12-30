@@ -65,6 +65,9 @@ assert(isDeepStrictEqual(api.variables, {
   SessionKeys__ActiveCertificate: preserve(),
   SessionKeys__CertificateA: preserve(),
   SessionKeys__CertificateB: preserve(),
+  SESSION_ACTIVE_A: preserve(),
+  SESSION_ACTIVE_B: preserve(),
+  SESSION_ROLLOVER_CONFIRMED: preserve(),
   // Preserve legacy slots until the operator has verified recovery.
   SessionKeys__Certificate: preserve(),
   SessionKeys__PreviousCertificate: preserve(),

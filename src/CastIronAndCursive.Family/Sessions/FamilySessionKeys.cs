@@ -28,6 +28,12 @@ public static class FamilySessionKeys
             _ => throw new InvalidOperationException("SessionKeys:ActiveCertificate must be A or B.")
         };
         var inactive = active == "CertificateA" ? "CertificateB" : "CertificateA";
+        // The maintenance job sees variable names only. Never serve with a conflicting selection.
+        var selected = builder.Configuration[$"SESSION_ACTIVE_{settings["ActiveCertificate"]}"];
+        var otherMarker = builder.Configuration[active == "CertificateA" ? "SESSION_ACTIVE_B" : "SESSION_ACTIVE_A"];
+        if (otherMarker is not null || selected is not (null or "true"))
+            throw new InvalidOperationException("Railway session marker and active certificate disagree.");
+
         builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Warning);
         var current = LoadCertificate(settings, active);
         protection.PersistKeysToDbContext<TContext>().ProtectKeysWithCertificate(current);

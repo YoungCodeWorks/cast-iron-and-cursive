@@ -63,19 +63,19 @@ query($project:String!, $environment:String!, $api:String!) {
     foreach ($edge in $environment.variables.edges) {
         $v = $edge.node
         if ($v.serviceId -and $v.serviceId -cne $api.serviceId) { continue }
-        if ($v.name -notmatch '^(?:(?:ASPNETCORE|DOTNET)_)?SessionKeys(?::|__|$)') { continue }
-        if (!$v.serviceId -or $v.name -cnotmatch '^SessionKeys__(?:ActiveCertificate|Certificate[AB])$' -or
+        if ($v.name -notmatch '^(?:(?:ASPNETCORE|DOTNET)_)?SessionKeys(?::|__|$)|^SESSION_(ACTIVE_|ROLLOVER_)') { continue }
+        if (!$v.serviceId -or $v.name -cnotmatch '^(SessionKeys__(ActiveCertificate|Certificate[AB])|SESSION_ACTIVE_[AB]|SESSION_ROLLOVER_CONFIRMED)$' -or
             $slots.ContainsKey($v.name) -or !$v.id -or !$v.updatedAt -or $v.isSealed -isnot [bool]) {
             throw 'Legacy, shared, duplicate or unknown session settings. Check recovery before continuing.'
         }
         $slots[$v.name] = $v
     }
     Write-Host "$project / production / api (private)"
-    foreach ($name in 'SessionKeys__CertificateA','SessionKeys__CertificateB','SessionKeys__ActiveCertificate') {
+    foreach ($name in 'SessionKeys__CertificateA','SessionKeys__CertificateB','SessionKeys__ActiveCertificate','SESSION_ACTIVE_A','SESSION_ACTIVE_B','SESSION_ROLLOVER_CONFIRMED') {
         $v = $slots[$name]
         if (!$v) { Write-Host "$name empty"; continue }
         Write-Host "$name occupied, sealed=$($v.isSealed)"
-        if ($v.isSealed -ne ($name -cne 'SessionKeys__ActiveCertificate')) { throw 'Unexpected seal status.' }
+        if ($v.isSealed -ne ($name -clike 'SessionKeys__Certificate?')) { throw 'Unexpected seal status.' }
     }
     $metadata = @($slots.Keys | Sort-Object | ForEach-Object {
         $v = $slots[$_]
@@ -88,25 +88,27 @@ query($project:String!, $environment:String!, $api:String!) {
               Stage = $stage; Etag = $environment.configEtag }
 }
 
-function Get-ActiveSlot($State, $Receipt) {
-    # Railway's Variable metadata has no value field. Bind our last selection to the exact
-    # IDs and update times of all three settings. An out-of-band edit invalidates the receipt.
-    if (!$State.Slots.Count -and $Receipt -ceq 'EMPTY') { return 'none' }
-    if ($Receipt -cnotmatch '^([AB])_([0-9A-F]{64})(?:_[0-9]+)?$' -or $Matches[2] -cne $State.Version -or
-        !$State.Slots['SessionKeys__ActiveCertificate'] -or !$State.Slots["SessionKeys__Certificate$($Matches[1])"]) {
-        throw 'Missing or stale selector receipt. Reconcile the Railway metadata and recovery record manually.'
+function Get-ActiveSlot($State) {
+    # Railway exposes names but not individual values. Change the marker with the selector.
+    $slots = $State.Slots
+    if (!$slots.Count) { return 'none' }
+    $active = @('A','B' | Where-Object { $slots["SESSION_ACTIVE_$_"] })
+    if ($active.Count -ne 1 -or !$slots['SessionKeys__ActiveCertificate'] -or
+        !$slots["SessionKeys__Certificate$active"] -or ($slots['SESSION_ROLLOVER_CONFIRMED'] -and
+        (!$slots['SessionKeys__CertificateA'] -or !$slots['SessionKeys__CertificateB']))) {
+        throw 'Missing or ambiguous Railway selector metadata. Inspect the API settings.'
     }
-    return $Matches[1]
+    return $active[0]
 }
 
-function Get-SessionPlan($State, $Active, $Operation, $Receipt) {
+function Get-SessionPlan($State, $Active, $Operation) {
     $deployment = $State.Deployment
     $other = if ($Active -ceq 'A') { 'B' } else { 'A' }
     $slot = "SessionKeys__Certificate$other"
     $plan = @{ Active = $Active; Generate = $null; Remove = $null }
     if ($Operation -ceq 'initialize') {
         if ($deployment) { throw 'Initialize requires an API with no previous deployment.' }
-        if ($Active -ceq 'A' -and $State.Slots.Count -eq 2) { return $null }
+        if ($Active -ceq 'A' -and !$State.Slots['SessionKeys__CertificateB']) { return $null }
         if ($State.Slots.Count) { throw 'Initialize requires empty session settings.' }
         $plan.Active = 'A'
         $plan.Generate = 'A'
@@ -117,7 +119,8 @@ function Get-SessionPlan($State, $Active, $Operation, $Receipt) {
         throw 'Inactive slot occupied. Resume the release or activate after verification.'
     }
     if ($Operation -cne 'preload' -and !$State.Slots[$slot]) { throw 'Both certificates must be installed.' }
-    $latest = ($State.Slots.Values | ForEach-Object { [datetimeoffset]$_.updatedAt } | Sort-Object -Descending)[0]
+    $latest = ($State.Slots.Values | Where-Object name -ne 'SESSION_ROLLOVER_CONFIRMED' |
+        ForEach-Object { [datetimeoffset]$_.updatedAt } | Sort-Object -Descending)[0]
     if ($Operation -cne 'rollback' -and (!$deployment -or $deployment.status -cne 'SUCCESS' -or
         [datetimeoffset]$deployment.createdAt -le $latest)) {
         throw 'Release the API successfully with the current settings before proceeding.'
@@ -140,10 +143,11 @@ function Get-SessionPlan($State, $Active, $Operation, $Receipt) {
             if ($preloaded) { throw 'Activate and verify the new key before starting retention.' }
         }
         'retire' {
-            if ($preloaded -or $Receipt -cnotmatch '^[AB]_[0-9A-F]{64}_([0-9]+)$') {
+            $confirmation = $State.Slots['SESSION_ROLLOVER_CONFIRMED']
+            if ($preloaded -or !$confirmation) {
                 throw 'Confirm the completed rollout and new-key session checks before retirement.'
             }
-            $confirmedAt = [datetimeoffset]::FromUnixTimeMilliseconds([long]$Matches[1])
+            $confirmedAt = [datetimeoffset]$confirmation.updatedAt
             if ($confirmedAt -le $latest -or $confirmedAt -gt [datetimeoffset]::UtcNow.AddDays(-30)) {
                 throw 'Require 30 days since the verified end of old-key issuance and renewal.'
             }
@@ -154,7 +158,7 @@ function Get-SessionPlan($State, $Active, $Operation, $Receipt) {
     return $plan
 }
 
-function New-BackedUpCertificate($Slot) {
+function New-SessionCertificate {
     $rsa = [RSA]::Create(3072)
     $bytes = $key = $loaded = $cert = $null
     try {
@@ -165,13 +169,9 @@ function New-BackedUpCertificate($Slot) {
         $loaded = [X509CertificateLoader]::LoadPkcs12($bytes, $null, [X509KeyStorageFlags]::EphemeralKeySet)
         $key = [RSACertificateExtensions]::GetRSAPrivateKey($loaded)
         if (!$key -or !$loaded.Equals($cert)) { throw 'Invalid PFX.' }
-        $name = "SESSION_CERT_$($Slot)_$($loaded.GetCertHashString([HashAlgorithmName]::SHA256))"
-        $pfx = [Convert]::ToBase64String($bytes)
-        Save-Backup $name $pfx
-        Write-Host "Confirmed GitHub backup $name"
-        return $pfx
+        return [Convert]::ToBase64String($bytes)
     } catch {
-        throw 'Certificate generation, validation or GitHub backup failed. Railway was not changed.'
+        throw 'Certificate generation or validation failed. Railway was not changed.'
     } finally {
         if ($bytes) { [CryptographicOperations]::ZeroMemory($bytes) }
         if ($key) { $key.Dispose() }
@@ -181,18 +181,19 @@ function New-BackedUpCertificate($Slot) {
     }
 }
 
-function Save-Backup($Name, $Pfx) {
-    $path = "repos/$env:GITHUB_REPOSITORY/environments/$env:SESSION_ENVIRONMENT/secrets"
-    $names = gh api --paginate $path --jq '.secrets[].name' 2>$null
-    if ($LASTEXITCODE -or $names -contains $Name) { throw 'Cannot reserve backup name.' }
-    $Pfx | gh secret set $Name --repo $env:GITHUB_REPOSITORY --env $env:SESSION_ENVIRONMENT *> $null
-    if ($LASTEXITCODE) { throw 'Backup failed.' }
-    $saved = gh api "$path/$Name" --jq '.name' 2>$null
-    if ($LASTEXITCODE -or $saved -cne $Name) { throw 'Backup not confirmed.' }
-}
-
 function Set-SessionVariables($State, $Changes) {
     $id = $env:RAILWAY_ENVIRONMENT_ID
+    # A commit includes the entire environment's staging area. Check it only before
+    # staging our own patch and never log its contents or request installed values.
+    $prior = (Invoke-RailwayQuery @'
+query($id:String!) {
+  environmentStagedChanges(environmentId:$id) { id updatedAt patch }
+}
+'@ @{ id = $id }).environmentStagedChanges
+    if ($prior.id -cne $State.Stage.id -or $prior.updatedAt -ne $State.Stage.updatedAt -or
+        $prior.patch -isnot [System.Management.Automation.PSCustomObject] -or @($prior.patch.PSObject.Properties).Count) {
+        throw 'Railway staging area changed or is not empty. Stop before writing.'
+    }
     $patch = @{ services = @{ $env:RAILWAY_API_ID = @{ variables = $Changes } } }
     $staged = (Invoke-RailwayQuery @'
 mutation($id:String!, $patch:EnvironmentConfig!) {
@@ -215,20 +216,17 @@ mutation($id:String!) {
 }
 
 function Invoke-SessionMaintenance {
-    $path = "repos/$env:GITHUB_REPOSITORY/environments/$env:SESSION_ENVIRONMENT/variables/SESSION_KEY_STATE"
     $state = Get-RailwayState
-    $receipt = gh api $path --jq '.value' 2>$null
-    if ($LASTEXITCODE) { throw 'Cannot read session metadata.' }
-    $active = Get-ActiveSlot $state $receipt
+    $active = Get-ActiveSlot $state
     Write-Host "Active slot $active"
-    $plan = Get-SessionPlan $state $active $env:OPERATION $receipt
+    $plan = Get-SessionPlan $state $active $env:OPERATION
     if ($null -eq $plan) {
         Write-Host 'Already initialized. A is occupied and sealed, B is empty. No changes.'
         return
     }
     Write-Host "Proposed $env:OPERATION | generate and seal [$($plan.Generate)] | select [$($plan.Active)] | remove [$($plan.Remove)]"
-    if ($env:OPERATION -ceq 'confirm') { Write-Host 'Start or restart the 30-day retention period. No Railway writes.' }
-    $review = Get-Digest "$env:GITHUB_SHA/$($state.Revision)/$receipt/$env:OPERATION"
+    if ($env:OPERATION -ceq 'confirm') { Write-Host 'Record confirmation in Railway and start or restart the 30-day retention period.' }
+    $review = Get-Digest "$env:GITHUB_SHA/$($state.Revision)/$env:OPERATION"
     Write-Host "Latest API deployment $($state.Release) | review digest $review"
     if (!$env:REVIEW_DIGEST) { return }
     if ($review -cne $env:REVIEW_DIGEST) { throw 'Plan changed. Run a fresh dry-run.' }
@@ -236,20 +234,27 @@ function Invoke-SessionMaintenance {
 
     $changes = @{}
     if ($plan.Generate) {
-        $pfx = New-BackedUpCertificate $plan.Generate
+        $pfx = New-SessionCertificate
         $changes["SessionKeys__Certificate$($plan.Generate)"] = @{ value = $pfx; isSealed = $true; preserveExisting = $true }
     }
     if ($plan.Active -cne $active) {
         $changes['SessionKeys__ActiveCertificate'] = @{ value = $plan.Active; isSealed = $false }
+        $changes["SESSION_ACTIVE_$($plan.Active)"] = @{ value = 'true'; isSealed = $false }
+        if ($active -cne 'none') { $changes["SESSION_ACTIVE_$active"] = $null }
     }
     if ($plan.Remove) { $changes["SessionKeys__Certificate$($plan.Remove)"] = $null }
+    if ($env:OPERATION -ceq 'confirm') {
+        $changes['SESSION_ROLLOVER_CONFIRMED'] = @{ value = "$($state.Deployment.id)/$env:GITHUB_RUN_ID"; isSealed = $false }
+    } elseif ($state.Slots['SESSION_ROLLOVER_CONFIRMED']) {
+        $changes['SESSION_ROLLOVER_CONFIRMED'] = $null
+    }
     $before = Get-RailwayState
-    if ($before.Revision -cne $state.Revision) { throw 'Configuration changed during review or backup.' }
-    if ($changes.Count) { Set-SessionVariables $state $changes }
+    if ($before.Revision -cne $state.Revision) { throw 'Configuration changed during review.' }
+    Set-SessionVariables $state $changes
 
     $after = Get-RailwayState
     if ($after.Release -cne $state.Release) { throw 'Unexpected deployment change. Inspect Railway.' }
-    foreach ($name in 'SessionKeys__CertificateA','SessionKeys__CertificateB','SessionKeys__ActiveCertificate') {
+    foreach ($name in (@($state.Slots.Keys) + @($changes.Keys) + @($after.Slots.Keys) | Sort-Object -Unique)) {
         $old = $state.Slots[$name]
         $new = $after.Slots[$name]
         if (!$changes.ContainsKey($name)) {
@@ -257,22 +262,14 @@ function Invoke-SessionMaintenance {
                 throw 'An untouched setting changed. Inspect Railway.'
             }
         } elseif ($null -eq $changes[$name]) {
-            if ($new) { throw 'Retirement unconfirmed.' }
+            if ($new) { throw 'Setting removal unconfirmed.' }
         } elseif (!$new -or ($old -and $old.updatedAt -eq $new.updatedAt)) { throw 'Write unconfirmed.' }
     }
-    $record = "$($plan.Active)_$($after.Version)"
-    if ($env:OPERATION -ceq 'confirm') { $record += "_$([datetimeoffset]::UtcNow.ToUnixTimeMilliseconds())" }
-    Write-Host "Verified session metadata receipt $record"
-    gh api --method PATCH $path -f name=SESSION_KEY_STATE -f "value=$record" *> $null
-    if ($LASTEXITCODE) { throw 'Railway changed. Reconcile the GitHub receipt before retrying.' }
-    $confirmed = gh api $path --jq '.value' 2>$null
-    if ($LASTEXITCODE -or $confirmed -cne $record) {
-        throw 'Railway changed. Reconcile the GitHub receipt before retrying.'
-    }
+    $active = Get-ActiveSlot $after
+    if ($active -cne $plan.Active) { throw 'Unexpected selected slot after commit.' }
     if ($env:OPERATION -ceq 'initialize') {
         # Re-plan against the committed metadata without invoking the write path again.
-        $active = Get-ActiveSlot $after $confirmed
-        if ($null -ne (Get-SessionPlan $after $active 'initialize' '')) { throw 'Repeat initialization would change the API.' }
+        if ($null -ne (Get-SessionPlan $after $active 'initialize')) { throw 'Repeat initialization would change the API.' }
         Write-Host 'Rehearsal passed. A is occupied and sealed, B is empty and repeat initialization makes no changes.'
     }
     if ($env:OPERATION -ceq 'confirm') { Write-Host 'Retention started. No release needed.' }

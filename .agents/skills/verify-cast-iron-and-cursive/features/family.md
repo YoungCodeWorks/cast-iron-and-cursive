@@ -28,7 +28,7 @@ The direct API checks cover two devices with a copied guest cookie and two indep
 
 Run `dotnet test CastIronAndCursive.slnx --filter FullyQualifiedName~KeyRotationPreservesDraftAccess`. The Aspire fixture supplies disposable certificates in A and B. A second instance reads the old key and writes a new one under B. After the API restarts, the original guest and email-linked contributor should each see their own draft. After guest link replacement and contributor removal, both old sessions must stay blocked through the switch back to A and a second restart. The replacement session should reopen the original guest draft. A fresh instance with just the selected certificate must read the new cookie in each direction. The fixture disposes of the test resources. Keep the certificates, cookies and key XML private. See [session recovery](../../../../docs/development.md#rehearse-session-recovery) for the isolated restore rehearsal.
 
-Run `pwsh -NoProfile -File scripts/Test-SessionCertificates.ps1` for offline backup and rotation checks. Use [initialization on the existing private API](../../../../docs/deployment.md#initialize-the-private-api) to rehearse sealing and repeat initialization before its first deployment.
+Run `pwsh -NoProfile -File scripts/Test-SessionCertificates.ps1` for offline sealing, rollback and rotation checks. Use [initialization on the existing private API](../../../../docs/deployment.md#initialize-the-private-api) to rehearse sealing and repeat initialization before its first deployment.
 
 ## Gotchas
 
