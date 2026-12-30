@@ -41,7 +41,7 @@ jobs:
          github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: railway-plan
+    environment: production
     outputs:
       digest: ${{ steps.preview.outputs.digest }}
     steps:
@@ -63,7 +63,7 @@ jobs:
         env: &railway
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          : "${RAILWAY_TOKEN:?Set RAILWAY_TOKEN in the railway-plan environment}"
+          : "${RAILWAY_TOKEN:?Set RAILWAY_TOKEN in the production environment}"
           # Infrastructure plans can create missing services. Releases require both to exist.
           railway status --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --json 2>/dev/null |
             jq -e --arg project "$RAILWAY_PROJECT_ID" --arg env "$RAILWAY_ENVIRONMENT_ID" --arg job "$GITHUB_JOB" '
@@ -89,7 +89,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.digest != '' && github.run_attempt == '1'
     environment:
-      name: railway-plan
+      name: production
       url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     env:
       PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
@@ -159,7 +159,7 @@ jobs:
     needs: verify-release
     if: github.run_attempt == '1'
     concurrency: *production
-    environment: railway-plan
+    environment: production
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

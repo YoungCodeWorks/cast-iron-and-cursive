@@ -31,7 +31,7 @@ jobs:
     if: >-
       github.repository == 'YoungCodeWorks/cast-iron-and-cursive' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1'
-    environment: &production railway-plan
+    environment: &production production
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
