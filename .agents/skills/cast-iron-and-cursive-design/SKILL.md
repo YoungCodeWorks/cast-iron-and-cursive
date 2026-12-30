@@ -7,13 +7,15 @@ description: Design, build or review Cast Iron & Cursive client screens and inte
 
 ## Start with the family’s task
 
+Use the [design principles](../../../docs/DESIGN.md) to decide what deserves attention for this task. Keep contributing simple for the relative least comfortable with technology.
+
 Choose the person using the screen and the next action they need. Look at the [landing page](../../../src/client/src/CookbookCover.tsx) for the visual identity and the [cookbook](../../../src/client/src/RecipeBook.tsx) for how it works with family content. Sketch the narrow layout first. Decide what deserves more room on desktop, such as the original card beside an organizer’s corrections.
 
 ## Make the code carry the design
 
 - Start with [theme.css](../../../src/client/src/theme.css). Let semantic headings, labels and buttons inherit their defaults. Use `.primary` for the main action and `.plain` for quieter choices. Use sentence case and name the outcome, such as “Save draft” or “Submit for review”.
-- Reuse the [workspace shell](../../../src/client/src/main.tsx) and [artwork](../../../src/client/src/Artwork.tsx). Keep gingham at the page edge. Use `.stitched` where a group benefits from the blue fabric treatment. Give the food, original card or family story the strongest visual emphasis.
-- Use Fraunces for titles, blue Caveat handwriting for short credits and captions, and the body face for amounts, instructions and controls. Keep “Recipe by” and “Submitted by” distinct. Prefer an available dish photo to an illustration. Keep the whole original visible when checking a source.
+- Reuse the [workspace shell](../../../src/client/src/main.tsx) and [artwork](../../../src/client/src/Artwork.tsx). Keep gingham at the page edge. Use `.stitched` where a group benefits from the blue fabric treatment. Give the recipe and photographs priority. Make sure the page works without a story.
+- Use Fraunces for titles, blue Caveat handwriting for short credits and captions, and the body face for amounts, instructions and controls. Keep “Recipe by” and “Submitted by” distinct. When a dish photo is missing, let type and spacing carry the layout. Keep the whole original visible when checking a source.
 - Extend a shared component or theme rule when the same choice belongs on multiple screens. Keep view-specific layout near its feature. Reuse the theme variables for color and type. Change the defaults there when the visual identity evolves.
 
 ## Find the right place to make a change

@@ -7,6 +7,8 @@ description: Verify Cast Iron & Cursive through Aspire, PostgreSQL, Chromium and
 
 Read the [feature map](features/README.md) and select the affected journeys. Run from the repo root in a dedicated checkout. Parallel runs in the same checkout share Vite output and Playwright evidence. Keep real credentials and family data out of the run.
 
+Choose a concrete check from the relevant [product](../../../docs/PRODUCT.md), [design](../../../docs/DESIGN.md) or [security](../../../docs/SECURITY.md) principle. For example, submit a card without a story, inspect a recipe without a photo or try opening another family’s photo by direct link. Record what the relative could see or do.
+
 ## Launch
 
 With the .NET 11 SDK, Node 24 or 26, and Docker running Linux containers, prepare the checkout.

@@ -20,4 +20,6 @@ You’re welcome to read and study Cast Iron & Cursive. You need prior written p
 
 ## Project guides
 
+[Product principles](docs/PRODUCT.md) · [Design principles](docs/DESIGN.md) · [Family privacy and threat model](docs/SECURITY.md)
+
 [Run the sample cookbook locally](docs/development.md#start-with-aspire) · [Development guide](docs/development.md) · [Deployment guide](docs/deployment.md)

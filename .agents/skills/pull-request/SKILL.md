@@ -7,6 +7,8 @@ description: Create or update any Cast Iron & Cursive pull request, including dr
 
 Compare the proposed head with the target branch. Recheck the diff after new commits and refresh affected evidence. Keep existing issue links and reviewer context. Open new PRs as drafts unless the user requests otherwise.
 
+Check whether the change alters a lasting [product](../../../docs/PRODUCT.md), [design](../../../docs/DESIGN.md) or [security](../../../docs/SECURITY.md) decision. If it does, update the relevant principle and explain the tradeoff in the summary.
+
 ## Get a first-principles review from GPT-6.2 Sol
 
 Before creating or updating a PR, including a draft, spawn an independent, read-only reviewer with `model="gpt-6.2-sol"` and `fork_turns="none"`. Give it the original request, relevant issue or acceptance criteria, explicit non-goals, the base and proposed head, and available verification evidence. Include any local changes intended for the PR. Ask it to inspect the actual diff, surrounding code and tests.
