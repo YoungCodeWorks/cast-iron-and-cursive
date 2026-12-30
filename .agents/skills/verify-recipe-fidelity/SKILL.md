@@ -5,7 +5,7 @@ description: Check that a recipe keeps its meaning, author credit and approved r
 
 # Verify recipe fidelity
 
-Trace a synthetic recipe through the changed path. Pick checks that apply to that path and record any unavailable stages. Use a fixed provider response for downstream tests. A simulated transcription establishes nothing about handwriting recognition accuracy.
+Trace a synthetic recipe through the changed path. Pick checks that apply to that path and record any unavailable stages. Use a fixed transcription for downstream tests. A simulated transcription establishes nothing about handwriting recognition accuracy.
 
 ## Establish the source
 
@@ -16,7 +16,9 @@ Use an existing synthetic fixture or make a two-sided card with distinct author 
 | Front | `1 1/2 c flour, ½ tsp salt, 1 tbsp sugar` | Preserve the mixed number, half teaspoon and tablespoon. Keep each unit with its ingredient. |
 | Back | `mix everthing gently. bake 350 till done` | Spelling and punctuation can change in the draft. Keep “gently” and “till done”. Leave the temperature scale and duration unspecified. |
 
-In a second case, obscure the denominator on the source. Check that the organizer can see the uncertain reading alongside the original. An invented quantity is a failure even when the rest of the recipe looks plausible.
+In a second case, obscure the denominator on the source. Check that the organizer can see the uncertain reading alongside the original. An automatic guess is a failure even when the rest of the recipe looks plausible.
+
+Check an [organizer’s clarification](../../../docs/PRODUCT.md#trust-the-organizer) separately. If the organizer confirms “a little flour” means “about 2 tbsp flour,” save and reopen the edit. Verify that the clarification survives, the original and any raw transcription stay unchanged and readers see the change only after approval.
 
 ## Follow the recipe
 

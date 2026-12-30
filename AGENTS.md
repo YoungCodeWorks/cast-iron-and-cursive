@@ -2,6 +2,12 @@
 
 Help families collect recipes, review them against the originals, and publish a private cookbook for screens and spiral binding. Keep contributions simple on a phone. Leave social features and meal planning outside this scope.
 
+## Make decisions for the cookbook
+
+Use the [product principles](docs/PRODUCT.md) to decide what belongs, the [design principles](docs/DESIGN.md) to shape the experience and the [threat model](docs/SECURITY.md) to weigh risks. Apply them when planning, implementing and reviewing changes.
+
+When a correction reveals a lasting preference, update the relevant principle with the reason and a cookbook example. Keep feature details and temporary decisions in the guides or issues.
+
 ## Work in the solution
 
 - Start with the [development guide](docs/development.md) for prerequisites and commands. Use `CastIronAndCursive.slnx` with .NET 11.
@@ -32,7 +38,7 @@ Help families collect recipes, review them against the originals, and publish a 
 - This repository is public. Use synthetic examples in fixtures, screenshots, issues and logs. Keep real submissions, invitation URLs, connection strings and provider keys private.
 - Check family membership and permissions on the server for each resource, including photos and exports. Descope sign-in alone grants no family access.
 - Keep original sources, raw transcriptions and edited recipes distinct. Preserve author credit separately from the submitter. An organizer approves publication. Keep the last approved version visible while edits await review.
-- Keep paid extraction off read, edit and print paths. Use a provider fake in tests. Preserve uploads and manual entry when extraction is unavailable or over budget.
+- Never send family material to external processing services. Run transcription on the device or in software we host, and use a fake in tests. Keep extraction off read, edit and print paths. Preserve uploads and manual entry when extraction is unavailable or over budget.
 
 ## Verify changes
 
