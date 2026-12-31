@@ -30,12 +30,19 @@ for (const [engine, device] of [[chromium, 'Desktop Chrome'], [chromium, 'Pixel 
     }
 
     try {
+      // WebKit may require Option-Tab for buttons depending on macOS keyboard settings.
+      let tab = 'Tab'
+      if (engine === webkit) {
+        await page.setContent('<button>Check keyboard navigation</button>')
+        await page.keyboard.press('Tab')
+        if (!await page.locator('button:focus').count()) tab = 'Alt+Tab'
+      }
       await Promise.all([page.waitForResponse('**/api/me'), page.goto(origin)])
       await expect(button('View sample recipe')).toBeVisible()
       await expect(page.getByRole('button', { name: /Enter as (organizer|contributor)/ })).toHaveCount(0)
       await capture('cover')
       for (const label of ['How it works', 'FAQ', 'View sample recipe']) {
-        await page.keyboard.press('Tab')
+        await page.keyboard.press(tab)
         await expect(button(label)).toBeFocused()
       }
       await expect(button('View sample recipe')).toHaveCSS('outline-style', 'solid')
