@@ -32,7 +32,11 @@ public static class FamilySessionKeys
             var bytes = Convert.FromBase64String(settings[name] ?? "");
             try
             {
-                var certificate = X509CertificateLoader.LoadPkcs12(bytes, null, X509KeyStorageFlags.EphemeralKeySet);
+                // macOS requires a keychain for private keys. The default creates a temporary one.
+                var flags = OperatingSystem.IsMacOS()
+                    ? X509KeyStorageFlags.DefaultKeySet
+                    : X509KeyStorageFlags.EphemeralKeySet;
+                var certificate = X509CertificateLoader.LoadPkcs12(bytes, null, flags);
                 using var key = certificate.GetRSAPrivateKey();
                 if (key is not null)
                     return certificate;
