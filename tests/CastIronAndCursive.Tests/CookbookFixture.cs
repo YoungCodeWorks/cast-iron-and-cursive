@@ -6,14 +6,14 @@ using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
 using CastIronAndCursive.Database;
 using CastIronAndCursive.Family;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 // Project-based Aspire hosts share build outputs. CI can run the published hosts concurrently.
@@ -57,8 +57,9 @@ public sealed class CookbookFixture : IAsyncLifetime
         var key = builder.AddParameter("session-certificate", () => certificate, secret: true);
         var incoming = builder.AddParameter("next-session-certificate", () => nextCertificate, secret: true);
         builder.CreateResourceBuilder(builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "api"))
-            .WithEnvironment("SessionKeys__Certificate", key)
-            .WithEnvironment("SessionKeys__PreviousCertificate", incoming);
+            .WithEnvironment("SessionKeys__ActiveCertificate", "A")
+            .WithEnvironment("SessionKeys__CertificateA", key)
+            .WithEnvironment("SessionKeys__CertificateB", incoming);
 
         app = await builder.BuildAsync(token);
         await app.StartAsync(token);
@@ -74,39 +75,66 @@ public sealed class CookbookFixture : IAsyncLifetime
             await app.ResourceNotifications.WaitForResourceHealthyAsync("web", token);
     }
 
-    private WebApplication RotatedReplica(string? previous)
+    private WebApplication Replica(string active, bool both = true)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
-        builder.Configuration["SessionKeys:Certificate"] = nextCertificate;
-        builder.Configuration["SessionKeys:PreviousCertificate"] = previous;
-        builder.Services.AddDbContext<CookbookDbContext>(options => options.UseNpgsql(cookbook));
+        builder.Configuration["SessionKeys:ActiveCertificate"] = active;
+        if (both || active == "A")
+            builder.Configuration["SessionKeys:CertificateA"] = certificate;
+        if (both || active == "B")
+            builder.Configuration["SessionKeys:CertificateB"] = nextCertificate;
+        builder.Configuration["Authentication:Descope:Enabled"] = "true";
+        builder.Configuration["Authentication:Descope:Issuer"] = Provider;
+        builder.Configuration["Authentication:Descope:ClientId"] = "test-app";
+        builder.Configuration["Authentication:Descope:ClientSecret"] = "test-secret";
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Services.AddDbContext<DbContext, CookbookDbContext>(options => options.UseNpgsql(cookbook));
         builder.AddFamilySessionKeys<CookbookDbContext>(preview: false);
-        builder.Services.AddAuthentication().AddCookie();
-        return builder.Build();
+        builder.AddFamilyAccess(preview: false, export: false);
+        var replica = builder.Build();
+        replica.UseFamilyAccess();
+        replica.MapFamilyAccess(preview: false);
+        return replica;
     }
 
-    public async Task CheckNewCertificateAsync(System.Net.CookieContainer cookies, Guid guestId)
+    private async Task CheckSessionsAsync(WebApplication replica, CancellationToken token,
+        params (CookieContainer Cookies, Guid Id)[] sessions)
     {
-        await using var replica = RotatedReplica(previous: null);
-        var options = replica.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
-            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
-        var cookie = cookies.GetCookies(Api)[FamilyModule.SessionCookie(preview: false)];
-        var ticket = options.TicketDataFormat.Unprotect(cookie!.Value);
-        Assert.Equal(guestId.ToString(), ticket?.Principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+        await replica.StartAsync(token);
+        using var client = new HttpClient(new HttpClientHandler { UseCookies = false });
+        foreach (var (cookies, id) in sessions)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, replica.Urls.Single() + "/api/me");
+            request.Headers.Add("Cookie", cookies.GetCookieHeader(Api));
+            using var response = await client.SendAsync(request, token);
+            response.EnsureSuccessStatusCode();
+            var session = await response.Content.ReadFromJsonAsync<SessionResponse>(token);
+            Assert.Equal(id, session?.Member?.Id);
+        }
     }
 
-    public async Task RotateAndRestartApiAsync(CancellationToken token)
+    public async Task CheckNewCertificateAsync(CookieContainer cookies, Guid guestId, string active, CancellationToken token)
     {
-        await using var replica = RotatedReplica(certificate);
+        await using var replica = Replica(active, both: false);
+        await CheckSessionsAsync(replica, token, (cookies, guestId));
+    }
+
+    public async Task RotateAndRestartApiAsync(string active, CancellationToken token,
+        params (CookieContainer Cookies, Guid Id)[] sessions)
+    {
+        await using var replica = Replica(active);
         var manager = replica.Services.GetRequiredService<IKeyManager>();
-        var original = Assert.Single(manager.GetAllKeys());
-        Assert.NotNull(original.CreateEncryptor());
+        var originals = manager.GetAllKeys();
+        Assert.NotEmpty(originals);
+        Assert.All(originals, key => Assert.NotNull(key.CreateEncryptor()));
         var now = DateTimeOffset.UtcNow;
         var next = manager.CreateNewKey(now, now.AddDays(90));
-        Assert.NotEqual(original.KeyId, next.KeyId);
+        Assert.DoesNotContain(originals, key => key.KeyId == next.KeyId);
+        await CheckSessionsAsync(replica, token, sessions);
 
         await using var db = OpenCookbook();
-        Assert.Equal(2, await db.DataProtectionKeys.CountAsync(token));
+        Assert.Equal(originals.Count + 1, await db.DataProtectionKeys.CountAsync(token));
         Assert.True(await db.DataProtectionKeys.AllAsync(k => k.Xml!.Contains("<encryptedSecret") &&
             !k.Xml.Contains("<masterKey"), token));
         await RestartApiAsync(token);

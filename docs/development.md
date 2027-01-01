@@ -90,7 +90,7 @@ Both .NET test runs in CI let xUnit run family and preview in parallel. Each sta
 
 ### Rehearse session recovery
 
-Use isolated Aspire resources, synthetic family members and disposable certificates. Use [family mode](access.md#start-the-first-family) and supply a test `SessionKeys__Certificate` privately to the API. Development without a certificate uses the framework default key store. Preview uses the separate `CastIronAndCursive.Preview` application name and skips database key storage. Keep cookies, invitation links, key XML and private keys out of test output and CI artifacts.
+Use isolated Aspire resources, synthetic family members and disposable certificates. Use [family mode](access.md#start-the-first-family) and supply a test `SessionKeys__CertificateA` privately to the API with `SessionKeys__ActiveCertificate=A`. Development with no session settings uses the framework default key store. Preview uses the separate `CastIronAndCursive.Preview` application name and skips database key storage. Keep cookies, invitation links, key XML and private keys out of test output and CI artifacts.
 
 1. Save distinct drafts as an invited guest and an email-linked contributor. Replace the API while retaining PostgreSQL and the [session key settings](deployment.md#protect-session-keys). Both original browsers should reopen their own drafts without signing in.
 2. In the isolated fixture, activate a new Data Protection key and repeat with both existing and newly issued cookies. Rehearse certificate rotation separately. Verify that a fresh replica reads both generations.

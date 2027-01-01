@@ -42,12 +42,12 @@ rerun=$(migrate 2>&1)
 [[ "$rerun" == *'No migrations were applied.'* ]] || { echo 'Expected a no-op migration rerun' >&2; exit 1; }
 
 # Start the production image with disposable session keys and no live sign-in.
-export SessionKeys__Certificate
-SessionKeys__Certificate=$(openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test \
+export SessionKeys__CertificateA
+SessionKeys__CertificateA=$(openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test \
   -keyout - -out - 2>/dev/null | openssl pkcs12 -export -passout pass: | openssl base64 -A)
 port=$((10000 + RANDOM))
 api=$(docker run -d --network "$network" -e PORT="$port" -p "127.0.0.1::$port" \
-  -e ConnectionStrings__cookbook -e SessionKeys__Certificate \
+  -e ConnectionStrings__cookbook -e SessionKeys__ActiveCertificate=A -e SESSION_ACTIVE_A=true -e SessionKeys__CertificateA \
   -e Authentication__Descope__Enabled=true -e Authentication__Descope__Issuer=https://api.descope.com/test \
   -e Authentication__Descope__ClientId=test -e Authentication__Descope__ClientSecret=test \
   -e Authentication__Descope__PublicOrigin=https://app.example.test "$image")

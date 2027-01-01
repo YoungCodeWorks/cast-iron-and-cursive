@@ -136,7 +136,7 @@ test('the API plan shows the approved bundle and image paths while hiding arbitr
   const { resources } = await configure(createRailwayContext({ environment: 'production' }), project)
   const api = resources.find(resource => resource.address === 'service.api')
   const frontend = resources.find(resource => resource.address === 'service.frontend')
-  api.variables.SessionKeys__Certificate = { type: 'literal', value: 'PRIVATE' }
+  api.variables.SessionKeys__CertificateA = { type: 'literal', value: 'PRIVATE' }
   const data = plan([
     { kind: 'resource.create', address: api.address, resource: api },
     { kind: 'resource.update', address: frontend.address, field: 'build',
